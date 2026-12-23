@@ -238,6 +238,8 @@ function renderPeers() {
     node.querySelector('.name').textContent = peer.name;
     node.title = peer.offline ? `${peer.name} isn’t nearby right now` : `${peer.name} — ${peer.address}`;
     node.classList.toggle('offline', Boolean(peer.offline));
+    // Once some devices are mine, the rest of "Everyone" steps back so mine stand out.
+    node.classList.toggle('other', everyone && state.devices.size > 0 && !isMine(peer.id));
     const pin = node.querySelector('.pin');
     pin.setAttribute('aria-checked', String(isMine(peer.id)));
     pin.title = isMine(peer.id) ? 'Remove from My devices' : 'Add to My devices';

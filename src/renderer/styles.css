@@ -837,6 +837,38 @@ body.material-acrylic .pin[aria-checked="true"] {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
+/* In "Everyone", a device that isn't one of mine: smaller and faded, so mine stand out.
+   It's still there to send to, so pointing at it, dragging files in, or a transfer with
+   it brings it back to full strength. */
+.peer.other .tile {
+  scale: 0.88;
+}
+
+.peer.other .avatar,
+.peer.other .name {
+  opacity: 0.45;
+  transition: opacity 0.25s var(--ease);
+}
+
+.peer.other:hover .tile,
+.peer.other.busy .tile,
+.peer.other.chosen .tile,
+.peer.other.success .tile,
+body.dragging .peer.other .tile {
+  scale: 1;
+}
+
+.peer.other.target .tile {
+  scale: 1.16;
+}
+
+.peer.other:hover :is(.avatar, .name),
+.peer.other:focus-visible :is(.avatar, .name),
+.peer.other:is(.busy, .chosen, .success) :is(.avatar, .name),
+body.dragging .peer.other :is(.avatar, .name) {
+  opacity: 1;
+}
+
 /* One of my devices that isn't around right now. */
 .peer.offline {
   cursor: default;
