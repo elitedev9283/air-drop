@@ -16,6 +16,10 @@
 //   ?demo=send-text    the same, and Send is pressed
 //   ?demo=message | message-link | message-long | messages
 //                 text arrives from the device (messages: three in a row)
+//   ?demo=mine         "My devices": two ticked (one of them switched off), two more around
+//   ?demo=everyone     the same, switched to "Everyone": the ticks are showing
+//   ?demo=offer-other  "My devices", and a device that isn't one of them asks to send files
+//   ?demo=crowd        six devices around
 //   ?demo=networks     the Networks dialog, with every network in use
 //   ?demo=networks-vpn the same, with Hop limited to ZeroTier (nobody around: see the hint)
 //   &platform=darwin|win32 picks which computer this is; the peer is the other one.
@@ -34,7 +38,14 @@ if (!window.hop) {
   const peer = onMac ? pc : mac;
   const downloads = onMac ? '/Users/lev/Downloads/Hop' : 'C:\\Users\\lev9e\\Downloads\\Hop';
   const sep = onMac ? '/' : '\\';
-  const initialPeers = { empty: [], live: [], 'networks-vpn': [], many: [peer, imac, nas] }[scenario] || [peer];
+  const guest = { id: 'demo-guest', name: onMac ? 'DESKTOP-7Q2' : 'Guest MacBook', platform: onMac ? 'win32' : 'darwin', address: '192.168.0.44', port: 1 };
+  const views = ['mine', 'everyone', 'offer-other'].includes(scenario);
+  const laptop = { id: 'demo-laptop', name: 'ThinkPad', platform: 'win32', address: '192.168.0.52', port: 1 };
+  const mini = { id: 'demo-mini', name: 'Mac mini', platform: 'darwin', address: '192.168.0.53', port: 1 };
+  const initialPeers =
+    { empty: [], live: [], 'networks-vpn': [], many: [peer, imac, nas], crowd: [peer, imac, nas, guest, laptop, mini] }[scenario] || (views ? [peer, nas, guest] : [peer]);
+  // "My devices": the other computer, and an iMac that's switched off.
+  const devices = views ? { [peer.id]: { name: peer.name, platform: peer.platform }, [imac.id]: { name: imac.name, platform: imac.platform } } : {};
 
   const vpn = onMac ? 'feth4121' : 'ZeroTier One [8056c2e21c000001]';
   const networks = {
@@ -137,7 +148,12 @@ if (!window.hop) {
   }
 
   window.hop = {
-    init: async () => ({ self, peers: initialPeers, downloadDir: downloads, trustedCount: 0, theme: 'system', networks }),
+    init: async () => ({ self, peers: initialPeers, downloadDir: downloads, trustedCount: 0, theme: 'system', networks, devices }),
+    setDevice: async (device, added) => {
+      if (added) devices[device.id] = { name: device.name, platform: device.platform };
+      else delete devices[device.id];
+      return { ...devices };
+    },
     setTheme: async (theme) => theme,
     networks: async () => networks,
     setNetworks: async (names) => {
@@ -184,6 +200,10 @@ if (!window.hop) {
         );
       }
       if (scenario === 'receive') setTimeout(() => simulateReceive('demo-receive'), 600);
+      if (scenario === 'everyone') setTimeout(() => document.querySelector('[data-view="everyone"]').click(), 400);
+      if (scenario === 'offer-other') {
+        setTimeout(() => emit({ type: 'offer', offer: { id: 'demo-offer', from: guest, fileCount: 1, totalBytes: 3 * 1000 * 1000, names: ['Invoice.pdf'] } }), 600);
+      }
       if (scenario === 'burst') {
         const fire = () => emit({ type: 'demo-burst', peerId: peer.id });
         setTimeout(() => {

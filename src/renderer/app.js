@@ -21,6 +21,8 @@ const els = {
   forgetTrusted: $('forgetTrusted'),
   themeSwitch: $('themeSwitch'),
   networks: $('networks'),
+  viewSwitch: $('viewSwitch'),
+  othersCount: $('othersCount'),
   settingsModal: $('settingsModal'),
   trustedDot: $('trustedDot'),
   dropLabel: $('dropLabel'),
@@ -46,6 +48,7 @@ const glyphs = {
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h5.5"/></svg>',
   check:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>',
 };
 
 const platformClass = (platform) => (platform === 'darwin' || platform === 'win32' ? platform : 'other');
@@ -53,7 +56,10 @@ const glyphFor = (platform) => glyphs[platformClass(platform)];
 
 const state = {
   self: null,
-  peers: new Map(), // id -> peer
+  peers: new Map(), // id -> peer: every device that's around
+  devices: new Map(), // id -> { name, platform }: "My devices", around or not
+  view: 'everyone', // which of them the radar shows: 'mine' | 'everyone'
+  asking: new Map(), // offer id -> the peer whose offer is waiting for an answer
   activity: new Map(), // peerId -> { dir: 'out' | 'in', id, stage, sent, total, result }
   downloadDir: '',
   trustedCount: 0,
@@ -124,14 +130,17 @@ function stageGeometry() {
   const cy = Math.max(170, height * 0.6);
   // An ellipse: side peers must stay inside the window, peers above can go further out.
   const rx = Math.max(110, Math.min(width / 2 - 64, 200));
-  const ry = Math.max(120, Math.min(cy - 76, 200));
+  // The top of the stage is kept clear for the My devices / Everyone switch.
+  const ry = Math.max(120, Math.min(cy - 84, 200));
   return { width, height, cx: width / 2, cy, rx, ry };
 }
 
-// Few peers sit on the upper arc (like AirDrop's "above you" layout); many fill the circle.
+// Few peers sit on the upper arc (like AirDrop's "above you" layout). A few more wrap a
+// little way down the sides, staying clear of the hint under this device; many fill the circle.
 function anglesFor(count) {
   if (count === 1) return [-90];
   if (count <= 3) return Array.from({ length: count }, (_, i) => -150 + (120 / (count - 1)) * i);
+  if (count <= 6) return Array.from({ length: count }, (_, i) => -200 + (220 / (count - 1)) * i);
   return Array.from({ length: count }, (_, i) => -90 + (360 / count) * i);
 }
 
@@ -147,6 +156,26 @@ function layout() {
 }
 
 // ---------- peers ----------
+
+const isMine = (id) => state.devices.has(id);
+
+// A device that isn't one of mine still joins them on the radar while something is going
+// on with it: it's asking to send files, or a transfer with it is under way.
+function engaged(id) {
+  return state.activity.has(id) || [...state.asking.values()].includes(id);
+}
+
+// What the radar shows. "My devices" are the ones the user ticked, there even when they're
+// switched off (dimmed); "Everyone" adds every other device that's around.
+function shownPeers() {
+  const around = [...state.peers.values()];
+  const away = [...state.devices].filter(([id]) => !state.peers.has(id)).map(([id, device]) => ({ id, ...device, offline: true }));
+  if (state.view === 'everyone') return [...around, ...away];
+  return [...around.filter((peer) => isMine(peer.id) || engaged(peer.id)), ...away];
+}
+
+// The devices on the radar that something can be sent to right now.
+const reachable = () => shownPeers().filter((peer) => !peer.offline);
 
 // Ignores nodes still playing their leave animation: those are about to be removed.
 function peerNode(id) {
@@ -164,16 +193,34 @@ function createPeerNode(peer) {
       <svg class="ring" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="47"/><circle class="bar" cx="50" cy="50" r="47"/></svg>
       <div class="avatar ${platformClass(peer.platform)}">${glyphFor(peer.platform)}</div>
       <span class="badge">${glyphs.check}</span>
+      <span class="pin" role="checkbox" tabindex="-1"><i class="pin-off">${glyphs.plus}</i><i class="pin-on">${glyphs.check}</i></span>
     </div>`;
   node.append(text('div', 'name', peer.name), el('div', 'status'));
   node.addEventListener('animationend', (e) => e.target === node && node.classList.remove('enter'));
   node.addEventListener('click', () => onPeerClick(peer.id));
+
+  // The tick sits inside the device's button, so it handles its own clicks and keys.
+  const pin = node.querySelector('.pin');
+  const toggle = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const now = state.peers.get(peer.id) || { id: peer.id, ...state.devices.get(peer.id) };
+    setDevice(now, !isMine(peer.id));
+  };
+  pin.addEventListener('click', toggle);
+  pin.addEventListener('keydown', (e) => (e.key === ' ' || e.key === 'Enter') && toggle(e));
+  pin.addEventListener('keyup', (e) => {
+    // Or the Space would go on to press the device's button.
+    e.preventDefault();
+    e.stopPropagation();
+  });
   return node;
 }
 
 function renderPeers() {
   const seen = new Set();
-  for (const peer of state.peers.values()) {
+  const everyone = state.view === 'everyone';
+  for (const peer of shownPeers()) {
     seen.add(peer.id);
     let node = peerNode(peer.id);
     if (!node) {
@@ -189,7 +236,13 @@ function renderPeers() {
       }
     }
     node.querySelector('.name').textContent = peer.name;
-    node.title = `${peer.name} — ${peer.address}`;
+    node.title = peer.offline ? `${peer.name} isn’t nearby right now` : `${peer.name} — ${peer.address}`;
+    node.classList.toggle('offline', Boolean(peer.offline));
+    const pin = node.querySelector('.pin');
+    pin.setAttribute('aria-checked', String(isMine(peer.id)));
+    pin.title = isMine(peer.id) ? 'Remove from My devices' : 'Add to My devices';
+    pin.setAttribute('aria-label', pin.title);
+    pin.tabIndex = everyone ? 0 : -1;
     renderActivity(peer.id);
   }
   for (const node of els.peers.querySelectorAll('.peer:not(.leave)')) {
@@ -197,26 +250,43 @@ function renderPeers() {
     node.classList.add('leave');
     node.addEventListener('animationend', (e) => e.target === node && node.classList.contains('leave') && node.remove());
   }
+  // "Everyone" counts the devices around that "My devices" is leaving out.
+  const others = state.view === 'mine' ? state.peers.size - reachable().length : 0;
+  els.othersCount.hidden = others === 0;
+  els.othersCount.textContent = others || '';
   layout();
   renderHint();
 }
 
 function renderHint() {
-  const count = state.peers.size;
-  els.hint.classList.toggle('searching', count === 0);
-  if (count === 0) {
-    const only = chosenNetworks();
-    els.hintTitle.textContent = 'Looking for nearby devices';
-    if (only.length === 0) els.hintSub.textContent = 'Open Hop on another computer on the same Wi‑Fi network.';
-    else els.hintSub.textContent = `Only looking on ${only.length === 1 ? only[0] : `${only.length} networks`}. Open Hop on another computer there.`;
-  } else {
+  const mine = state.view === 'mine';
+  const count = reachable().length;
+  const others = state.peers.size - count;
+  const only = chosenNetworks();
+  const where = only.length === 0 ? '' : `Only looking on ${only.length === 1 ? only[0] : `${only.length} networks`}. `;
+  els.hint.classList.toggle('searching', count === 0 && !(mine && state.devices.size === 0));
+  if (count > 0) {
     els.hintTitle.textContent = 'Drag files onto a device to send them';
-    els.hintSub.textContent =
-      {
-        files: 'Or click a device to send the files you copied.',
-        image: 'Or click a device to send the image you copied.',
-        text: 'Or click a device to send the text you copied.',
-      }[state.clipKind] || 'Or click a device to choose files.';
+    // Until a device has been ticked, say what the ticks are for.
+    if (!mine && state.devices.size === 0) els.hintSub.textContent = 'Tick the devices you use to keep them in My devices.';
+    else {
+      els.hintSub.textContent =
+        {
+          files: 'Or click a device to send the files you copied.',
+          image: 'Or click a device to send the image you copied.',
+          text: 'Or click a device to send the text you copied.',
+        }[state.clipKind] || 'Or click a device to choose files.';
+    }
+  } else if (mine && state.devices.size === 0) {
+    els.hintTitle.textContent = 'No devices added yet';
+    els.hintSub.textContent = 'Switch to Everyone and tick the devices you use.';
+  } else if (mine) {
+    els.hintTitle.textContent = 'Looking for your devices';
+    if (others > 0) els.hintSub.textContent = `${pluralize(others, 'other device is', 'other devices are')} nearby. Switch to Everyone to see ${others === 1 ? 'it' : 'them'}.`;
+    else els.hintSub.textContent = `${where}Open Hop on one of your devices.`;
+  } else {
+    els.hintTitle.textContent = 'Looking for nearby devices';
+    els.hintSub.textContent = where ? `${where}Open Hop on another computer there.` : 'Open Hop on another computer on the same Wi‑Fi network.';
   }
 }
 
@@ -231,7 +301,7 @@ function renderActivity(peerId) {
   bar.style.strokeDashoffset = RING_LENGTH;
 
   if (!act) {
-    status.textContent = '';
+    status.textContent = node.classList.contains('offline') ? 'Offline' : '';
     return;
   }
   if (act.result === 'done') {
@@ -261,7 +331,9 @@ function setActivity(peerId, act) {
   clearTimeout(state.activity.get(peerId)?.timer);
   if (act) state.activity.set(peerId, act);
   else state.activity.delete(peerId);
-  renderActivity(peerId);
+  // A device that isn't one of mine comes onto the radar for the transfer and leaves after.
+  if (state.view === 'mine' && !isMine(peerId)) renderPeers();
+  else renderActivity(peerId);
 }
 
 // A finished state (sent / declined / failed) lingers for a moment, then clears.
@@ -279,6 +351,10 @@ function busy(peerId) {
 }
 
 async function onPeerClick(peerId) {
+  if (!state.peers.has(peerId)) {
+    toast(`${state.devices.get(peerId)?.name || 'That device'} isn’t nearby right now.`);
+    return;
+  }
   const act = state.activity.get(peerId);
   if (act && !act.result && act.dir === 'out') {
     api.cancel(act.id);
@@ -485,13 +561,15 @@ function fly(chip, from, targetAvatar, { burst = false } = {}) {
 let dragDepth = 0;
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 
+// With one device on the radar there's no need to aim: a drop anywhere goes to it.
 function soleTarget() {
-  return state.peers.size === 1 ? [...state.peers.keys()][0] : null;
+  const around = reachable();
+  return around.length === 1 ? around[0].id : null;
 }
 
 function updateDropLabel() {
   const target = state.dropTarget || soleTarget();
-  if (state.peers.size === 0) els.dropLabel.textContent = 'No devices nearby';
+  if (reachable().length === 0) els.dropLabel.textContent = state.view === 'mine' && state.devices.size ? 'None of your devices are nearby' : 'No devices nearby';
   else if (target) els.dropLabel.textContent = `Release to send to ${state.peers.get(target)?.name}`;
   else els.dropLabel.textContent = 'Drop onto a device';
 }
@@ -554,7 +632,7 @@ window.addEventListener('dragenter', (e) => {
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
   if (!hasFiles(e)) return;
-  const peer = document.elementFromPoint(e.clientX, e.clientY)?.closest('.peer:not(.leave)');
+  const peer = document.elementFromPoint(e.clientX, e.clientY)?.closest('.peer:not(.leave):not(.offline)');
   const id = peer?.dataset.id || null;
   e.dataTransfer.dropEffect = id || soleTarget() ? 'copy' : 'none';
   setDropTarget(id && !busy(id) ? id : null);
@@ -574,7 +652,7 @@ window.addEventListener('drop', (e) => {
   const paths = [...(e.dataTransfer?.files || [])].map((file) => api.pathForFile(file)).filter(Boolean);
   if (!paths.length) return;
   if (!target) {
-    toast(state.peers.size ? 'Drop the files right onto a device.' : 'There are no devices nearby yet.');
+    toast(reachable().length ? 'Drop the files right onto a device.' : 'There are no devices nearby to send to.');
     return;
   }
   if (busy(target)) {
@@ -635,6 +713,15 @@ function showOffer(offer) {
   check.append(box, document.createTextNode('Always accept from this device'));
   sheet.append(check);
 
+  // A device that isn't one of mine can be made one while accepting.
+  const keep = document.createElement('input');
+  keep.type = 'checkbox';
+  if (!isMine(offer.from.id)) {
+    const row = el('label', 'check');
+    row.append(keep, document.createTextNode('Add to My devices'));
+    sheet.append(row);
+  }
+
   const actions = el('div', 'actions');
   const decline = text('button', 'btn', 'Decline');
   const accept = text('button', 'btn primary', 'Accept');
@@ -643,16 +730,26 @@ function showOffer(offer) {
 
   decline.addEventListener('click', () => {
     api.replyToOffer(offer.id, false);
-    closeSheet(sheet);
+    endOffer(offer.id);
   });
   accept.addEventListener('click', () => {
     api.replyToOffer(offer.id, true, box.checked ? { id: offer.from.id, name: offer.from.name } : null);
     if (box.checked) setTrustedCount(state.trustedCount + 1);
-    closeSheet(sheet);
+    if (keep.checked) setDevice(offer.from, true);
+    endOffer(offer.id);
   });
 
   addSheet(sheet);
+  // Whoever is asking shows up on the radar until they get an answer.
+  state.asking.set(offer.id, offer.from.id);
+  renderPeers();
   accept.focus();
+}
+
+function endOffer(id) {
+  const sheet = els.sheets.querySelector(`[data-offer="${CSS.escape(id)}"]`);
+  if (sheet) closeSheet(sheet);
+  if (state.asking.delete(id)) renderPeers();
 }
 
 // ---------- sending what's on the clipboard ----------
@@ -963,11 +1060,12 @@ function handle(event) {
     case 'offer':
       showOffer(event.offer);
       break;
-    case 'offer-expired': {
-      const sheet = els.sheets.querySelector(`[data-offer="${CSS.escape(event.id)}"]`);
-      if (sheet) closeSheet(sheet);
+    case 'offer-expired':
+      endOffer(event.id);
       break;
-    }
+    case 'devices':
+      setDevices(event.devices);
+      break;
     case 'receive-start': {
       showIncoming(event);
       const avatar = peerAvatar(event.from.id);
@@ -1072,6 +1170,62 @@ els.changeDir.addEventListener('click', async () => {
   renderDownloads();
 });
 els.forgetTrusted.addEventListener('click', async () => setTrustedCount(await api.forgetTrusted()));
+
+// ---------- my devices / everyone ----------
+
+function setDevices(devices) {
+  state.devices = new Map(Object.entries(devices || {}));
+  renderPeers();
+  updateBridge();
+}
+
+// Ticking a device in "Everyone" keeps it in "My devices"; unticking takes it out.
+async function setDevice(device, added) {
+  const { id, name, platform } = device;
+  if (added) state.devices.set(id, { name, platform });
+  else state.devices.delete(id);
+  renderPeers();
+  updateBridge();
+  try {
+    setDevices(await api.setDevice({ id, name, platform }, added));
+  } catch (err) {
+    toast(`Couldn’t save that: ${err.message}`);
+  }
+}
+
+function setView(view) {
+  state.view = view;
+  document.body.classList.toggle('view-everyone', view === 'everyone');
+  for (const button of els.viewSwitch.querySelectorAll('button')) {
+    const on = button.dataset.view === view;
+    button.setAttribute('aria-checked', String(on));
+    button.tabIndex = on ? 0 : -1;
+  }
+  // A "Send to …?" card can't outlive its device leaving the radar.
+  if (confirming && !shownPeers().some((peer) => peer.id === confirming.peerId)) closeConfirm();
+  renderPeers();
+  updateBridge();
+}
+
+els.viewSwitch.addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-view]');
+  if (button && button.dataset.view !== state.view) setView(button.dataset.view);
+});
+
+// Arrow keys move between the options of a segmented control, like a native one.
+function arrowKeys(group) {
+  group.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const buttons = [...group.querySelectorAll('button')];
+    const current = buttons.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+    const next = buttons[(current + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+    next.focus();
+    next.click();
+  });
+}
+
+arrowKeys(els.viewSwitch);
+arrowKeys(els.themeSwitch);
 
 // ---------- networks ----------
 
@@ -1221,27 +1375,19 @@ els.themeSwitch.addEventListener('click', async (e) => {
   if (button) renderTheme(await api.setTheme(button.dataset.theme));
 });
 
-// Arrow keys move between the options, like a native segmented control.
-els.themeSwitch.addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const buttons = [...els.themeSwitch.querySelectorAll('button')];
-  const current = buttons.findIndex((b) => b.getAttribute('aria-checked') === 'true');
-  const next = buttons[(current + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
-  next.focus();
-  next.click();
-});
-
 async function main() {
   const data = await api.init();
   renderTheme(data.theme || 'system');
   state.self = data.self;
   state.downloadDir = data.downloadDir;
   state.peers = new Map(data.peers.map((p) => [p.id, p]));
+  state.devices = new Map(Object.entries(data.devices || {}));
   renderSelf();
   renderDownloads();
   setTrustedCount(data.trustedCount);
   if (data.networks) setNetworks(data.networks);
-  renderPeers();
+  // With devices of my own, the radar opens on them; until then it shows everyone.
+  setView(state.devices.size ? 'mine' : 'everyone');
   api.onEvent(handle);
   refreshClip();
 }

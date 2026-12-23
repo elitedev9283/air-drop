@@ -35,6 +35,11 @@
     </header>
 
     <main class="stage" id="stage">
+      <div class="view-switch" id="viewSwitch" role="radiogroup" aria-label="Devices on the radar">
+        <button role="radio" data-view="mine">My devices</button>
+        <button role="radio" data-view="everyone">Everyone<span class="count" id="othersCount" hidden></span></button>
+      </div>
+
       <div class="radar" aria-hidden="true">
         <i class="orbit"></i><i class="orbit"></i>
         <span class="wave"></span><span class="wave"></span><span class="wave"></span>

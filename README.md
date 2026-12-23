@@ -14,6 +14,7 @@
 - Files: the other side gets an **Accept / Decline** card. Tick "Always accept from this device" for your own machines.
 - Text: it pops up on the other computer straight away, with **Copy** and **Close** buttons (and **Open Link** when it's a web address). Text isn't saved anywhere; it's limited to 1 MB.
 - Received files land in `Downloads/Hop` (changeable at the bottom of the window). Nothing is overwritten — a second copy becomes `photo (1).jpg`.
+- **My devices / Everyone**: the switch above the radar. In **Everyone**, tick the devices you use; from then on Hop opens on **My devices** and shows only those (dimmed when they're switched off). Everyone still lists every device around, and you can send to any of them from there. A device that isn't one of yours can still send to you — it shows up while it's asking, and the Accept card can add it.
 - On several networks at once — Wi-Fi plus a VPN such as ZeroTier, or a virtual machine's adapters? The **globe button** at the top picks which ones Hop uses. It then only looks for devices on those networks and stays invisible on the rest. Each network shows how many devices Hop currently hears on it.
 - Closing the window keeps Hop running (in the Dock on macOS, in the tray on Windows) so it can still receive.
 

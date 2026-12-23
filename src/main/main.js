@@ -196,6 +196,33 @@ async function describeNetworks() {
   return { selected, interfaces: interfaces.map(({ unique, ...item }) => ({ ...item, label: unique || item.label })) };
 }
 
+// "My devices": the ones the user picked to keep on the radar, by id. The name and platform
+// are kept too, so a device that's switched off can still be shown, dimmed.
+function cleanDevices(saved) {
+  const out = {};
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return out;
+  for (const [id, device] of Object.entries(saved)) {
+    if (!id || id.length > 128) continue;
+    out[id] = { name: String(device?.name || 'Unknown').slice(0, 64), platform: String(device?.platform || '').slice(0, 16) };
+  }
+  return out;
+}
+
+// A device of mine that was renamed is remembered under its new name.
+function refreshDevices(peers) {
+  const devices = settings.get('devices');
+  let changed = false;
+  for (const peer of peers) {
+    const known = devices[peer.id];
+    if (!known || (known.name === peer.name && known.platform === String(peer.platform || ''))) continue;
+    devices[peer.id] = cleanDevices({ [peer.id]: peer })[peer.id];
+    changed = true;
+  }
+  if (!changed) return;
+  settings.set('devices', devices);
+  emit({ type: 'devices', devices });
+}
+
 const THEMES = ['system', 'light', 'dark'];
 
 // The window chrome the CSS can't reach: Windows caption buttons and the solid fallback background.
@@ -329,7 +356,20 @@ function registerIpc() {
     trustedCount: Object.keys(settings.get('trusted')).length,
     theme: settings.get('theme'),
     networks: await describeNetworks(),
+    devices: settings.get('devices'),
   }));
+
+  // Adds a device to "My devices" or takes it out. Its details come from the radar when
+  // it's there, otherwise from what the window knows (an offer from it, say).
+  ipcMain.handle('hop:set-device', (_event, device, added) => {
+    const id = String(device?.id || '');
+    const devices = { ...settings.get('devices') };
+    if (!id) return devices;
+    if (added) Object.assign(devices, cleanDevices({ [id]: discovery.get(id) || device }));
+    else delete devices[id];
+    settings.set('devices', devices);
+    return devices;
+  });
 
   ipcMain.handle('hop:networks', () => describeNetworks());
 
@@ -488,9 +528,11 @@ async function start() {
     downloadDir: path.join(app.getPath('downloads'), 'Hop'),
     theme: 'system',
     interfaces: null,
+    devices: {},
   });
   if (!THEMES.includes(settings.get('theme'))) settings.set('theme', 'system');
   settings.set('interfaces', cleanInterfaces(settings.get('interfaces')));
+  settings.set('devices', cleanDevices(settings.get('devices')));
   nativeTheme.themeSource = settings.get('theme');
   nativeTheme.on('updated', applyThemeToWindow);
 
@@ -526,7 +568,10 @@ async function start() {
   });
 
   discovery = new Discovery({ ...selfInfo(), port }, { interfaces: settings.get('interfaces') });
-  discovery.on('change', (peers) => emit({ type: 'peers', peers }));
+  discovery.on('change', (peers) => {
+    refreshDevices(peers);
+    emit({ type: 'peers', peers });
+  });
   discovery.on('error', (err) => log('discovery error:', err.message));
   discovery.start();
   log('discovery started on', settings.get('interfaces')?.join(', ') || 'all networks');

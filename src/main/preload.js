@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('hop', {
   setTheme: (theme) => ipcRenderer.invoke('hop:set-theme', theme),
   networks: () => ipcRenderer.invoke('hop:networks'),
   setNetworks: (names) => ipcRenderer.invoke('hop:set-networks', names),
+  setDevice: (device, added) => ipcRenderer.invoke('hop:set-device', device, added),
   // Dropped File objects no longer carry .path; Electron resolves it here.
   pathForFile: (file) => webUtils.getPathForFile(file),
   onEvent: (callback) => {
