@@ -2,7 +2,7 @@
   "name": "air-drop",
   "productName": "Air Drop",
   "version": "1.0.0",
-  "description": "File transfer between Mac and Windows over your local network.",
+  "description": "File transfer between Mac, Windows and Linux over your local network.",
   "author": "0xCodez",
   "homepage": "https://github.com/elitedev9283/air-drop",
   "license": "MIT",
