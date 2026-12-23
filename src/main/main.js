@@ -15,13 +15,17 @@ const CLIP_PREVIEW_WIDTH = 720;
 const CLIP_IMAGE_MAX_AGE_MS = 60 * 60 * 1000;
 const isMac = process.platform === 'darwin';
 const isWindows = process.platform === 'win32';
+const isLinux = process.platform === 'linux';
+// Transfers listen here, so a firewall rule can name the port; any free one if it's taken.
+const TRANSFER_PORT = 47801;
 
 // AIRDROP_PROFILE=b runs a second, independent copy on the same machine (handy for testing).
 const profile = process.env.AIRDROP_PROFILE;
 if (profile) app.setPath('userData', path.join(app.getPath('appData'), `Air Drop-${profile}`));
 
 // Startup log, so a launch that silently hangs can be diagnosed:
-// macOS ~/Library/Logs/Air Drop/main.log, Windows %APPDATA%\Air Drop\logs\main.log.
+// macOS ~/Library/Logs/Air Drop/main.log, Windows %APPDATA%\Air Drop\logs\main.log,
+// Linux ~/.config/Air Drop/logs/main.log.
 const logFile = path.join(app.getPath('logs'), 'main.log');
 function log(...parts) {
   const line = `[${new Date().toISOString()}] ${parts.join(' ')}`;
@@ -159,10 +163,24 @@ function hardwarePortNames() {
   });
 }
 
+// Linux names an interface after what it is and where it's plugged in: wlp2s0, enp3s0…
+const LINUX_INTERFACES = [
+  [/^wl/, 'Wi-Fi'],
+  [/^(en|eth)/, 'Ethernet'],
+  [/^ww/, 'Mobile broadband'],
+  [/^tailscale/, 'Tailscale'],
+  [/^(docker|br-)/, 'Docker'],
+  [/^(virbr|vmnet|vboxnet)/, 'Virtual machines'],
+];
+
 function networkLabel(name, ports) {
   if (ports[name]) return ports[name];
   // ZeroTier's adapters are "feth…" on macOS and "zt…" on Linux.
   if (/^(feth|zt)/.test(name)) return 'ZeroTier';
+  if (isLinux) {
+    const kind = LINUX_INTERFACES.find(([pattern]) => pattern.test(name));
+    if (kind) return kind[1];
+  }
   // Windows adds the ZeroTier network id: "ZeroTier One [88c5b1f3391e1f6e]".
   return name.replace(/\s*\[[0-9a-f]{16}\]$/i, '');
 }
@@ -225,11 +243,22 @@ function refreshDevices(peers) {
 
 const THEMES = ['system', 'light', 'dark'];
 
-// The window chrome the CSS can't reach: Windows caption buttons and the solid fallback background.
+// The minimise / maximise / close buttons that Windows and Linux draw over the page, in the
+// title bar's top right corner. Windows lets the acrylic show through behind them; on Linux
+// they sit on the colour the window has up there.
+function captionButtons(dark) {
+  return {
+    color: isLinux ? (dark ? '#1e1e20' : '#fbfbfd') : '#00000000',
+    symbolColor: dark ? '#ffffff' : '#1d1d1f',
+    height: 52,
+  };
+}
+
+// The window chrome the CSS can't reach: the caption buttons and the solid fallback background.
 function applyThemeToWindow() {
   if (!win) return;
   const dark = nativeTheme.shouldUseDarkColors;
-  if (isWindows) win.setTitleBarOverlay({ color: '#00000000', symbolColor: dark ? '#ffffff' : '#1d1d1f', height: 52 });
+  if (isWindows || isLinux) win.setTitleBarOverlay(captionButtons(dark));
   if (windowMaterial() === 'none') win.setBackgroundColor(dark ? '#1c1c1e' : '#f5f5f7');
 }
 
@@ -251,9 +280,9 @@ function createWindow() {
       vibrancy: 'under-window',
       visualEffectState: 'active',
     }),
-    ...(isWindows && {
+    ...((isWindows || isLinux) && {
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#ffffff' : '#1d1d1f', height: 52 },
+      titleBarOverlay: captionButtons(dark),
       ...(material === 'acrylic' && { backgroundMaterial: 'acrylic' }),
     }),
     webPreferences: {
@@ -299,10 +328,17 @@ function createWindow() {
 }
 
 function createTray() {
-  // macOS has the Dock icon for this; Windows needs a tray icon once the window is hidden.
-  if (!isWindows) return;
-  const icon = nativeImage.createFromPath(path.join(__dirname, '../../build/icon.png')).resize({ width: 16, height: 16 });
-  tray = new Tray(icon);
+  // macOS has the Dock icon for this; Windows and Linux need a tray icon once the window is
+  // hidden. (On a Linux desktop without a tray, opening Air Drop again brings the window back.)
+  if (isMac) return;
+  const size = isLinux ? 24 : 16;
+  const icon = nativeImage.createFromPath(path.join(__dirname, '../../build/icon.png')).resize({ width: size, height: size });
+  try {
+    tray = new Tray(icon);
+  } catch (err) {
+    log('no tray icon:', err.message);
+    return;
+  }
   tray.setToolTip('Air Drop');
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -542,7 +578,8 @@ async function start() {
     // Devices on a network Air Drop was switched off for can't reach it either.
     allow: (address) => !discovery || discovery.allows(address),
   });
-  const port = await server.start();
+  // The usual port can be taken by a second copy on this machine, or reserved by the system.
+  const port = await server.start(TRANSFER_PORT).catch(() => server.start());
   log(`transfer server on port ${port}`);
   server.on('start', (e) => {
     discovery.touch(e.from.id);

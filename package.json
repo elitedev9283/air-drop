@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "File transfer between Mac and Windows over your local network.",
   "author": "0xCodez",
+  "homepage": "https://github.com/elitedev9283/air-drop",
   "license": "MIT",
   "private": true,
   "main": "src/main/main.js",
@@ -12,7 +13,8 @@
     "test": "node test/smoke.js",
     "dist": "electron-builder --publish never",
     "dist:mac": "electron-builder --mac --publish never",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
   },
   "build": {
     "appId": "com.elitedev9283.airdrop",
@@ -58,6 +60,21 @@
       "artifactName": "Air-Drop-windows-${arch}.${ext}",
       "oneClick": true,
       "perMachine": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "executableName": "air-drop",
+      "artifactName": "Air-Drop-linux-x64.${ext}",
+      "maintainer": "elitedev9283 <elitedev9283@users.noreply.github.com>",
+      "synopsis": "Send files between your computers over the local network"
     }
   },
   "devDependencies": {

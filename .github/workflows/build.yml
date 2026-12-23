@@ -1,6 +1,6 @@
 name: Build
 
-# Builds the Mac (.dmg) and Windows (.exe) installers.
+# Builds the Mac (.dmg), Windows (.exe) and Linux (.deb) installers.
 # Run it from the Actions tab, or push a tag like v0.1.0 to also publish a GitHub Release.
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +34,7 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.exe
+            dist/*.deb
           if-no-files-found: error
 
   release:

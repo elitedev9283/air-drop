@@ -5,6 +5,8 @@ const { fileURLToPath } = require('node:url');
 const FILES = 'text/uri-list';
 const IMAGE = 'image/png';
 const TEXT = 'text/plain';
+// How GNOME's Files app announces copied files: "copy", then one file:// URL per line.
+const GNOME_FILES = 'x-special/gnome-copied-files';
 
 // What's on the clipboard, in the order Air Drop cares about it:
 //   { kind: 'files', paths }   files or folders copied in Explorer / Finder
@@ -24,7 +26,9 @@ async function readClipboard({ peek = false } = {}) {
   };
   const has = (type) => items.some((entry) => entry.types.includes(type));
 
-  const paths = localFiles(await read(FILES));
+  let paths = localFiles(await read(FILES));
+  // Linux file managers don't all offer the list in a form the read above is given.
+  if (!paths.length && process.platform === 'linux') paths = localFiles(`${native(FILES)}\n${native(GNOME_FILES)}`);
   if (paths.length) return { kind: 'files', paths };
 
   if (has(IMAGE)) {
@@ -39,6 +43,15 @@ async function readClipboard({ peek = false } = {}) {
   }
 
   return { kind: 'empty' };
+}
+
+// A clipboard format read straight from the system, as text; empty when it isn't there.
+function native(format) {
+  try {
+    return clipboard.readBuffer(format).toString('utf8');
+  } catch {
+    return '';
+  }
 }
 
 // The paths in a copied URI list that are files or folders still on this computer.

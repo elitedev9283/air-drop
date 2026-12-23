@@ -22,7 +22,7 @@
 //   ?demo=crowd        six devices around
 //   ?demo=networks     the Networks dialog, with every network in use
 //   ?demo=networks-vpn the same, with Air Drop limited to ZeroTier (nobody around: see the hint)
-//   &platform=darwin|win32 picks which computer this is; the peer is the other one.
+//   &platform=darwin|win32|linux picks which computer this is; the peer is another kind.
 if (!window.airdrop) {
   const listeners = new Set();
   const emit = (event) => setTimeout(() => listeners.forEach((fn) => fn(event)), 0);
@@ -34,10 +34,12 @@ if (!window.airdrop) {
   const pc = { id: 'demo-pc', name: 'LEV-PC', platform: 'win32', address: '192.168.0.20', port: 1 };
   const imac = { id: 'demo-imac', name: 'Anna’s iMac', platform: 'darwin', address: '192.168.0.17', port: 1 };
   const nas = { id: 'demo-nas', name: 'studio-server', platform: 'linux', address: '192.168.0.31', port: 1 };
-  const self = onMac ? mac : pc;
+  const tux = { id: 'demo-linux', name: 'lev-ubuntu', platform: 'linux', address: '192.168.0.25', port: 1 };
+  const self = params.get('platform') === 'linux' ? tux : onMac ? mac : pc;
   const peer = onMac ? pc : mac;
-  const downloads = onMac ? '/Users/lev/Downloads/Air Drop' : 'C:\\Users\\lev9e\\Downloads\\Air Drop';
-  const sep = onMac ? '/' : '\\';
+  const unix = onMac || params.get('platform') === 'linux';
+  const downloads = { darwin: '/Users/lev/Downloads/Air Drop', linux: '/home/lev/Downloads/Air Drop' }[params.get('platform')] || 'C:\\Users\\lev9e\\Downloads\\Air Drop';
+  const sep = unix ? '/' : '\\';
   const guest = { id: 'demo-guest', name: onMac ? 'DESKTOP-7Q2' : 'Guest MacBook', platform: onMac ? 'win32' : 'darwin', address: '192.168.0.44', port: 1 };
   const views = ['mine', 'everyone', 'offer-other'].includes(scenario);
   const laptop = { id: 'demo-laptop', name: 'ThinkPad', platform: 'win32', address: '192.168.0.52', port: 1 };

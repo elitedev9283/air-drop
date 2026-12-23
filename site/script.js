@@ -3,15 +3,17 @@
   const MAC_URL = { arm64: `${RELEASES}Air-Drop-mac-arm64.dmg`, x64: `${RELEASES}Air-Drop-mac-x64.dmg` };
 
   // ---------- Which computer is this? ----------
-  // ?os=mac or ?os=win overrides detection, handy for checking both layouts.
+  // ?os=mac, ?os=win or ?os=linux overrides detection, handy for checking each layout.
   function detectOS() {
     const forced = new URLSearchParams(location.search).get('os');
-    if (forced === 'mac' || forced === 'win') return forced;
+    if (forced === 'mac' || forced === 'win' || forced === 'linux') return forced;
     const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
     const ua = navigator.userAgent;
     // iPads report a Mac platform; touch points give them away.
     if (/Mac/i.test(platform) && navigator.maxTouchPoints <= 1) return 'mac';
     if (/Win/i.test(platform) || /Windows NT/.test(ua)) return 'win';
+    // Android also calls itself Linux; it has no version of the app.
+    if (/Linux/i.test(platform) && !/Android/i.test(ua)) return 'linux';
     return null;
   }
 
@@ -216,7 +218,7 @@
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href]');
     if (link) {
-      const download = link.href.match(/\/releases\/latest\/download\/Air-Drop-(mac-arm64|mac-x64|windows-x64)\./);
+      const download = link.href.match(/\/releases\/latest\/download\/Air-Drop-(mac-arm64|mac-x64|windows-x64|linux-x64)\./);
       if (download) {
         const place = link.closest('#install') ? 'install' : link.closest('#top') ? 'hero' : link.closest('[data-cta]') ? 'footer' : 'other';
         track({ t: 'dl', k: download[1], w: place });
@@ -231,8 +233,8 @@
     }
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.matches('[data-copy]')) track({ t: 'click', k: 'copy-xattr' });
-    else if (button.id === 'tab-mac' || button.id === 'tab-win') track({ t: 'click', k: button.id });
+    if (button.matches('[data-copy]')) track({ t: 'click', k: `copy-${button.dataset.copy.slice(1)}` });
+    else if (['tab-mac', 'tab-win', 'tab-linux'].includes(button.id)) track({ t: 'click', k: button.id });
     else if (button.matches('#themeSwitch button')) track({ t: 'click', k: `theme-${button.dataset.theme}` });
   });
 

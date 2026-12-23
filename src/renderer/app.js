@@ -41,6 +41,9 @@ const glyphs = {
   // The Windows 11 logo: four equal panes.
   win32:
     '<svg class="logo windows" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 2h9.5v9.5H2zm10.5 0H22v9.5h-9.5zM2 12.5h9.5V22H2zm10.5 0H22V22h-9.5z"/></svg>',
+  // A shell prompt: the sign of a Linux machine.
+  linux:
+    '<svg class="logo prompt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 5.5 4.5-5.5 4.5M13.5 17h5.5"/></svg>',
   other:
     '<svg class="logo generic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="1.8"/><path d="M9.5 20h5M12 16.5V20"/></svg>',
   // A sheet of text, for the chip that flies when text is sent.
@@ -51,7 +54,7 @@ const glyphs = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>',
 };
 
-const platformClass = (platform) => (platform === 'darwin' || platform === 'win32' ? platform : 'other');
+const platformClass = (platform) => (['darwin', 'win32', 'linux'].includes(platform) ? platform : 'other');
 const glyphFor = (platform) => glyphs[platformClass(platform)];
 
 const state = {
@@ -1127,7 +1130,7 @@ function renderSelf() {
   els.meAvatar.className = `avatar me-avatar ${platform}`;
   els.meAvatar.innerHTML = glyphFor(state.self.platform);
   els.meName.textContent = state.self.name;
-  els.meCaption.textContent = { darwin: 'This Mac', win32: 'This PC' }[platform] || 'This device';
+  els.meCaption.textContent = { darwin: 'This Mac', win32: 'This PC', linux: 'This computer' }[platform] || 'This device';
 }
 
 function startRename() {

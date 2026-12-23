@@ -130,6 +130,8 @@
             <span class="nowrap">
               <a data-mac-alt href="https://github.com/elitedev9283/air-drop/releases/latest/download/Air-Drop-mac-x64.dmg">Intel Mac version</a>
               <span class="sep" aria-hidden="true">·</span>
+              <a href="https://github.com/elitedev9283/air-drop/releases/latest/download/Air-Drop-linux-x64.deb">Linux (.deb)</a>
+              <span class="sep" aria-hidden="true">·</span>
               <a href="https://github.com/elitedev9283/air-drop/releases">All releases</a>
             </span>
           </p>
@@ -361,6 +363,9 @@
               <button role="tab" id="tab-win" aria-controls="panel-win" aria-selected="false" tabindex="-1" data-tab="win">
                 Windows
               </button>
+              <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1" data-tab="linux">
+                Linux
+              </button>
               <span class="seg-thumb" aria-hidden="true"></span>
             </div>
 
@@ -436,6 +441,39 @@
                 </li>
               </ol>
             </div>
+
+            <div class="panel-card" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0">
+              <ol class="install-steps">
+                <li>
+                  <h3>Download the package.</h3>
+                  <div class="dl-pair single">
+                    <a class="dl-card" href="https://github.com/elitedev9283/air-drop/releases/latest/download/Air-Drop-linux-x64.deb">
+                      <span class="dl-kind">Ubuntu 22.04 and later</span>
+                      <span class="dl-detail">64-bit .deb package</span>
+                      <span class="dl-file">Air-Drop-linux-x64.deb</span>
+                    </a>
+                  </div>
+                  <p>It also installs on Debian and other distributions that use .deb packages.</p>
+                </li>
+                <li>
+                  <h3>Install it.</h3>
+                  <p>Double-click the file to open it in <b>App Center</b>, or run this in a terminal from the folder you saved it in:</p>
+                  <div class="code">
+                    <code id="apt">sudo apt install ./Air-Drop-linux-x64.deb</code>
+                    <button class="copy" type="button" data-copy="#apt" aria-label="Copy command">Copy</button>
+                  </div>
+                  <p>Then open Air Drop from your applications.</p>
+                </li>
+                <li>
+                  <h3>Check the firewall, if you use one.</h3>
+                  <p>Ubuntu’s firewall is off unless you turned it on. If you did, let Air Drop through:</p>
+                  <div class="code">
+                    <code id="ufw">sudo ufw allow 47800/udp &amp;&amp; sudo ufw allow 47801/tcp</code>
+                    <button class="copy" type="button" data-copy="#ufw" aria-label="Copy command">Copy</button>
+                  </div>
+                </li>
+              </ol>
+            </div>
           </div>
         </div>
       </section>
@@ -507,6 +545,8 @@
           <p class="cta-note">
             <span class="nowrap">
               <a href="https://github.com/elitedev9283/air-drop/releases/latest/download/Air-Drop-mac-x64.dmg">Intel Mac version</a>
+              <span class="sep" aria-hidden="true">·</span>
+              <a href="https://github.com/elitedev9283/air-drop/releases/latest/download/Air-Drop-linux-x64.deb">Linux (.deb)</a>
               <span class="sep" aria-hidden="true">·</span>
               <a href="https://github.com/elitedev9283/air-drop/releases">All releases</a>
             </span>

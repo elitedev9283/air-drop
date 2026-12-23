@@ -2470,7 +2470,7 @@ p {
 .segmented {
   position: relative;
   display: inline-grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   padding: 4px;
   border-radius: 980px;
   background: var(--fill);
@@ -2512,7 +2512,7 @@ p {
   left: 4px;
   top: 4px;
   bottom: 4px;
-  width: calc(50% - 4px);
+  width: calc((100% - 8px) / 3);
   border-radius: 980px;
   background: var(--raised);
   box-shadow:
@@ -2523,6 +2523,10 @@ p {
 
 .segmented[data-active="win"] .seg-thumb {
   transform: translateX(100%);
+}
+
+.segmented[data-active="linux"] .seg-thumb {
+  transform: translateX(200%);
 }
 
 /* Without JavaScript both panels show and the thumb has nothing to point at. */
