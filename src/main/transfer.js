@@ -110,10 +110,13 @@ function throttle(fn, ms) {
 class TransferServer extends EventEmitter {
   // decide(offer) -> Promise<boolean>: ask the user (or the trust list) whether to accept.
   // downloadDir() -> string: where accepted files go.
-  constructor({ decide, downloadDir }) {
+  // allow(address) -> boolean: whether to talk to that address at all (optional; used to
+  // keep Hop off the networks the user switched it off for).
+  constructor({ decide, downloadDir, allow = () => true }) {
     super();
     this.decide = decide;
     this.downloadDir = downloadDir;
+    this.allow = allow;
     this.sessions = new Map();
   }
 
@@ -138,6 +141,8 @@ class TransferServer extends EventEmitter {
   }
 
   async route(req, res) {
+    // To a network Hop isn't using, this device isn't there: hang up without a word.
+    if (!this.allow(req.socket.remoteAddress)) return req.socket.destroy();
     const url = new URL(req.url, 'http://hop');
     if (req.method === 'POST' && url.pathname === '/offer') return this.handleOffer(req, res);
     if (req.method === 'PUT' && url.pathname === '/file') return this.handleFile(req, res, url);

@@ -16,6 +16,8 @@
 //   ?demo=send-text    the same, and Send is pressed
 //   ?demo=message | message-link | message-long | messages
 //                 text arrives from the device (messages: three in a row)
+//   ?demo=networks     the Networks dialog, with every network in use
+//   ?demo=networks-vpn the same, with Hop limited to ZeroTier (nobody around: see the hint)
 //   &platform=darwin|win32 picks which computer this is; the peer is the other one.
 if (!window.hop) {
   const listeners = new Set();
@@ -32,7 +34,19 @@ if (!window.hop) {
   const peer = onMac ? pc : mac;
   const downloads = onMac ? '/Users/lev/Downloads/Hop' : 'C:\\Users\\lev9e\\Downloads\\Hop';
   const sep = onMac ? '/' : '\\';
-  const initialPeers = { empty: [], live: [], many: [peer, imac, nas] }[scenario] || [peer];
+  const initialPeers = { empty: [], live: [], 'networks-vpn': [], many: [peer, imac, nas] }[scenario] || [peer];
+
+  const vpn = onMac ? 'feth4121' : 'ZeroTier One [8056c2e21c000001]';
+  const networks = {
+    selected: scenario === 'networks-vpn' ? [vpn] : null,
+    interfaces: [
+      { name: onMac ? 'en0' : 'Wi-Fi', label: 'Wi-Fi', addresses: [self.address], peers: initialPeers.length, connected: true },
+      { name: vpn, label: onMac ? 'ZeroTier' : 'ZeroTier One', addresses: ['10.147.20.7'], peers: 0, connected: true },
+      onMac
+        ? { name: 'bridge100', label: 'bridge100', addresses: ['192.168.64.1'], peers: 0, connected: true }
+        : { name: 'vEthernet (WSL)', label: 'vEthernet (WSL)', addresses: ['172.28.96.1'], peers: 0, connected: true },
+    ],
+  };
 
   const note = 'Wi‑Fi at the studio\nNetwork: Atelier‑5G\nPassword: correct horse battery staple';
   const link = 'https://github.com/0xCodez/hop/releases/latest';
@@ -123,8 +137,13 @@ if (!window.hop) {
   }
 
   window.hop = {
-    init: async () => ({ self, peers: initialPeers, downloadDir: downloads, trustedCount: 0, theme: 'system' }),
+    init: async () => ({ self, peers: initialPeers, downloadDir: downloads, trustedCount: 0, theme: 'system', networks }),
     setTheme: async (theme) => theme,
+    networks: async () => networks,
+    setNetworks: async (names) => {
+      networks.selected = names?.length ? names : null;
+      return networks;
+    },
     send: async (peerId) => {
       const id = `demo-${Date.now()}`;
       simulateSend(id, peerId, 48 * 1000 * 1000);
@@ -195,6 +214,7 @@ if (!window.hop) {
         setTimeout(() => message('demo-message-3', 'See you at 6?'), 1100);
       }
       if (scenario === 'pick') setTimeout(() => document.querySelector('.peer')?.click(), 500);
+      if (scenario.startsWith('networks')) setTimeout(() => document.getElementById('networks').click(), 500);
       return () => listeners.delete(fn);
     },
   };

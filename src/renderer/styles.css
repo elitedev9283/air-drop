@@ -143,23 +143,60 @@ body.platform-win32 .titlebar {
   -webkit-user-drag: none;
 }
 
-/* Appearance switch: a small macOS-style segmented control. */
-.theme-switch {
+.titlebar-tools {
   -webkit-app-region: no-drag;
   position: absolute;
   top: 50%;
   right: 14px;
   transform: translateY(-50%);
   display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Keep clear of the Windows caption buttons painted by titleBarOverlay. */
+body.platform-win32 .titlebar-tools {
+  right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 150px)) + 10px);
+}
+
+/* Networks button. It turns blue while Hop is limited to some of the networks. */
+.tool {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 0.5px var(--hairline);
+  transition:
+    background 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+
+.tool:hover {
+  color: var(--text);
+  background: var(--fill-hover);
+}
+
+.tool.on {
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 16%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--blue) 35%, transparent);
+}
+
+.tool svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Appearance switch: a small macOS-style segmented control. */
+.theme-switch {
+  display: flex;
   padding: 2px;
   border-radius: 8px;
   background: var(--fill);
   box-shadow: inset 0 0 0 0.5px var(--hairline);
-}
-
-/* Keep clear of the Windows caption buttons painted by titleBarOverlay. */
-body.platform-win32 .theme-switch {
-  right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 150px)) + 10px);
 }
 
 .theme-switch button {
@@ -1013,7 +1050,8 @@ body.dragging .hint {
   }
 }
 
-.message {
+.message,
+.dialog {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -1034,11 +1072,13 @@ body.dragging .hint {
 }
 
 /* Grows out of the sender's avatar: app.js sets transform-origin to where it sits. */
-.message.in {
+.message.in,
+.dialog.in {
   animation: message-in 0.55s var(--soft-spring) both;
 }
 
-.message.out {
+.message.out,
+.dialog.out {
   animation: message-out 0.22s var(--ease) both;
 }
 
@@ -1089,19 +1129,142 @@ body.dragging .hint {
   outline-offset: 2px;
 }
 
-.message-text::-webkit-scrollbar {
+.message-text::-webkit-scrollbar,
+.net-list::-webkit-scrollbar {
   width: 10px;
 }
 
-.message-text::-webkit-scrollbar-thumb {
+.message-text::-webkit-scrollbar-thumb,
+.net-list::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 99px;
   background: var(--text-3);
   background-clip: content-box;
 }
 
-.message .actions {
+.message .actions,
+.dialog .actions {
   flex: none;
+}
+
+/* ---------- networks ---------- */
+
+.dialog {
+  max-width: 400px;
+}
+
+.dialog .sheet-sub {
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.net-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  overflow-y: auto;
+}
+
+.net-group {
+  flex: none;
+  border-radius: 13px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.net-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 12px 7px 14px;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.net-row + .net-row {
+  border-top: 0.5px solid var(--hairline);
+}
+
+.net-row:hover {
+  background: var(--fill);
+}
+
+.net-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.net-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.net-name,
+.net-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.net-name {
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+
+.net-sub {
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.net-row.off .net-name {
+  color: var(--text-2);
+}
+
+.net-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--text-3);
+  transition:
+    background 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
+}
+
+.net-check svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity 0.15s,
+    scale 0.35s var(--spring);
+}
+
+.net-row[aria-checked="true"] .net-check {
+  background: var(--blue);
+  box-shadow: none;
+}
+
+.net-row[aria-checked="true"] .net-check svg {
+  opacity: 1;
+  scale: 1;
+}
+
+.net-empty {
+  padding: 14px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 12px;
 }
 
 .actions.three {

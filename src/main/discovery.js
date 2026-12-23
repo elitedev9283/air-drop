@@ -1,4 +1,5 @@
 const dgram = require('node:dgram');
+const net = require('node:net');
 const os = require('node:os');
 const { EventEmitter } = require('node:events');
 
@@ -8,33 +9,55 @@ const BEACON_INTERVAL = 1500;
 // several missed beacons before a device leaves the radar.
 const PEER_TTL = 10000;
 const PROTOCOL = 'hop/1';
+const GLOBAL_BROADCAST = '255.255.255.255';
+const MAX_INTERFACES = 64;
 
-// Every IPv4 broadcast address of the machine's LAN interfaces, plus the global one.
-// Some routers drop 255.255.255.255, so subnet broadcasts are what usually gets through.
-function broadcastAddresses() {
-  const out = new Set(['255.255.255.255']);
-  for (const addrs of Object.values(os.networkInterfaces())) {
+const toInt = (ip) => ip.split('.').reduce((n, octet) => ((n << 8) | Number(octet)) >>> 0, 0);
+const toIp = (n) => [24, 16, 8, 0].map((shift) => (n >>> shift) & 255).join('.');
+
+// The IPv4 networks this machine is on right now: one entry per address of every interface
+// (Wi-Fi, Ethernet, a ZeroTier or other VPN adapter, a virtual machine's switch…).
+function listNetworks() {
+  const out = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
     for (const a of addrs || []) {
       if (a.family !== 'IPv4' || a.internal || !a.netmask) continue;
-      const ip = a.address.split('.').map(Number);
-      const mask = a.netmask.split('.').map(Number);
-      out.add(ip.map((octet, i) => (octet & mask[i]) | (~mask[i] & 255)).join('.'));
+      const mask = toInt(a.netmask);
+      const base = (toInt(a.address) & mask) >>> 0;
+      out.push({ name, address: a.address, netmask: a.netmask, base, mask, broadcast: toIp((base | ~mask) >>> 0) });
     }
   }
-  return [...out];
+  return out;
+}
+
+function inNetwork(address, network) {
+  return net.isIPv4(address) && ((toInt(address) & network.mask) >>> 0) === network.base;
+}
+
+// A saved choice of interface names: a clean list, or null for "every network".
+function cleanInterfaces(names) {
+  if (!Array.isArray(names)) return null;
+  const clean = [...new Set(names.filter((name) => typeof name === 'string' && name && name.length <= 256))];
+  return clean.length ? clean.slice(0, MAX_INTERFACES) : null;
 }
 
 // Finds other Hop instances on the local network with UDP broadcast beacons.
 // Emits 'change' with the current peer list whenever a peer appears, changes or leaves.
+//
+// `interfaces` narrows it to the named network interfaces: beacons only go out on their
+// subnets and only devices on those subnets are listed. null means every network.
 class Discovery extends EventEmitter {
-  constructor(self, { port = DISCOVERY_PORT } = {}) {
+  constructor(self, { port = DISCOVERY_PORT, interfaces = null } = {}) {
     super();
     this.self = self;
     this.port = port;
     this.peers = new Map();
+    this.interfaces = cleanInterfaces(interfaces);
+    this.networks = [];
   }
 
   start() {
+    this.refreshNetworks();
     this.socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     this.socket.on('message', (msg, rinfo) => this.handle(msg, rinfo));
     this.socket.on('error', (err) => this.emit('error', err));
@@ -63,8 +86,64 @@ class Discovery extends EventEmitter {
     this.beacon();
   }
 
+  // Switches to another choice of interfaces (names, or null for every network) on the fly.
+  setInterfaces(names) {
+    const before = this.targets();
+    this.interfaces = cleanInterfaces(names);
+    this.refreshNetworks();
+    const after = this.targets();
+    // Leave the networks that were just switched off right away, rather than lingering on
+    // their radars until the beacons time out. The global address is skipped: it could land
+    // on a network that's still in use.
+    this.send(
+      { type: 'bye' },
+      before.filter((address) => address !== GLOBAL_BROADCAST && !after.includes(address)),
+    );
+    let removed = false;
+    for (const [id, peer] of this.peers) {
+      if (this.allows(peer.address)) continue;
+      this.peers.delete(id);
+      removed = true;
+    }
+    if (removed) this.changed();
+    this.beacon();
+  }
+
+  // Interfaces come and go (a VPN connects, Wi-Fi changes network), so this is re-read on
+  // every beacon rather than once.
+  refreshNetworks() {
+    const all = listNetworks();
+    this.networks = this.interfaces ? all.filter((network) => this.interfaces.includes(network.name)) : all;
+  }
+
+  // Whether an address belongs to a network Hop is using.
+  allows(address) {
+    return !this.interfaces || this.networks.some((network) => inNetwork(address, network));
+  }
+
+  // Where beacons go: the broadcast address of every network in use. Some routers drop
+  // 255.255.255.255, so subnet broadcasts are what usually gets through; the global one is
+  // only added when every network is in use, since the OS picks the interface it leaves by.
+  targets() {
+    const out = new Set(this.interfaces ? [] : [GLOBAL_BROADCAST]);
+    for (const network of this.networks) out.add(network.broadcast);
+    return [...out];
+  }
+
   list() {
-    return [...this.peers.values()].map(({ lastSeen, ...peer }) => peer);
+    return [...this.peers.values()].map(({ lastSeen, heard, ...peer }) => peer);
+  }
+
+  // How many devices are announcing themselves on the given networks. A device that's on
+  // several networks counts on each, wherever it was heard last.
+  countOn(networks) {
+    const fresh = Date.now() - PEER_TTL;
+    let count = 0;
+    for (const peer of this.peers.values()) {
+      const there = [...peer.heard].some(([address, at]) => at >= fresh && networks.some((network) => inNetwork(address, network)));
+      if (there) count++;
+    }
+    return count;
   }
 
   get(id) {
@@ -79,19 +158,22 @@ class Discovery extends EventEmitter {
   }
 
   beacon() {
+    this.refreshNetworks();
     this.send({ type: 'hello' });
   }
 
-  send(extra) {
+  send(extra, addresses = this.targets()) {
     if (!this.socket) return;
     const { id, name, platform, port } = this.self;
     const msg = Buffer.from(JSON.stringify({ proto: PROTOCOL, id, name, platform, port, ...extra }));
-    for (const address of broadcastAddresses()) {
+    for (const address of addresses) {
       this.socket.send(msg, this.port, address, () => {});
     }
   }
 
   handle(msg, rinfo) {
+    // A device that's also on a network that isn't in use announces itself from there too.
+    if (!this.allows(rinfo.address)) return;
     let data;
     try {
       data = JSON.parse(msg.toString());
@@ -100,12 +182,14 @@ class Discovery extends EventEmitter {
     }
     if (data.proto !== PROTOCOL || !data.id || data.id === this.self.id) return;
 
+    const prev = this.peers.get(data.id);
     if (data.type === 'bye') {
-      if (this.peers.delete(data.id)) this.changed();
+      // A device on two of our networks may only be leaving one of them: it's gone when the
+      // goodbye comes from the address it was last heard at.
+      if (prev?.address === rinfo.address && this.peers.delete(data.id)) this.changed();
       return;
     }
 
-    const prev = this.peers.get(data.id);
     const peer = {
       id: data.id,
       name: String(data.name || 'Unknown').slice(0, 64),
@@ -113,6 +197,8 @@ class Discovery extends EventEmitter {
       address: rinfo.address,
       port: Number(data.port),
       lastSeen: Date.now(),
+      // Every address it announces itself from, and when: one per network we share with it.
+      heard: (prev?.heard || new Map()).set(rinfo.address, Date.now()),
     };
     this.peers.set(peer.id, peer);
     if (!prev || prev.name !== peer.name || prev.address !== peer.address || prev.port !== peer.port) {
@@ -127,6 +213,10 @@ class Discovery extends EventEmitter {
       if (now - peer.lastSeen > PEER_TTL) {
         this.peers.delete(id);
         removed = true;
+        continue;
+      }
+      for (const [address, at] of peer.heard) {
+        if (now - at > PEER_TTL) peer.heard.delete(address);
       }
     }
     if (removed) this.changed();
@@ -137,4 +227,4 @@ class Discovery extends EventEmitter {
   }
 }
 
-module.exports = { Discovery, DISCOVERY_PORT };
+module.exports = { Discovery, DISCOVERY_PORT, listNetworks, inNetwork, cleanInterfaces };

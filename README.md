@@ -14,6 +14,7 @@
 - Files: the other side gets an **Accept / Decline** card. Tick "Always accept from this device" for your own machines.
 - Text: it pops up on the other computer straight away, with **Copy** and **Close** buttons (and **Open Link** when it's a web address). Text isn't saved anywhere; it's limited to 1 MB.
 - Received files land in `Downloads/Hop` (changeable at the bottom of the window). Nothing is overwritten — a second copy becomes `photo (1).jpg`.
+- On several networks at once — Wi-Fi plus a VPN such as ZeroTier, or a virtual machine's adapters? The **globe button** at the top picks which ones Hop uses. It then only looks for devices on those networks and stays invisible on the rest. Each network shows how many devices Hop currently hears on it.
 - Closing the window keeps Hop running (in the Dock on macOS, in the tray on Windows) so it can still receive.
 
 Files go straight from one computer to the other over your local network. No cloud, no account.
@@ -59,7 +60,7 @@ Pushing a tag like `v0.2.0` builds the installers on GitHub Actions and publishe
 
 | File | Role |
 | --- | --- |
-| `src/main/discovery.js` | Finds devices: UDP beacons on port 47800 every 1.5 s |
+| `src/main/discovery.js` | Finds devices: UDP beacons on port 47800 every 1.5 s, on every network or only the chosen interfaces |
 | `src/main/transfer.js` | Transfers: HTTP receiver (offer → streamed files, or a text message) and sender |
 | `src/main/clipboard.js` | Reads what a click would send: copied files, an image, or text |
 | `src/main/main.js` | Window, tray, notifications, wiring between UI and network |

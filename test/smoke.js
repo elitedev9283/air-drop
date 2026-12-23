@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { Discovery } = require('../src/main/discovery');
+const { Discovery, listNetworks, inNetwork, cleanInterfaces } = require('../src/main/discovery');
 const { TransferServer, sendFiles, sendText, safeSegments, DeclinedError, MAX_TEXT_BYTES } = require('../src/main/transfer');
 
 const TEST_PORT = 47899;
@@ -22,6 +22,22 @@ async function makeDevice(name, inbox, decide) {
   const discovery = new Discovery(self, { port: TEST_PORT });
   discovery.start();
   return { self, server, discovery };
+}
+
+// Resolves once check() is true, looking again every time the device's peer list changes.
+function waitFor(device, check, what, ms = 6000) {
+  return new Promise((resolve, reject) => {
+    const done = (err) => {
+      clearTimeout(timer);
+      device.discovery.off('change', look);
+      if (err) reject(err);
+      else resolve();
+    };
+    const look = () => check() && done();
+    const timer = setTimeout(() => done(new Error(`${device.self.name}: ${what}`)), ms);
+    device.discovery.on('change', look);
+    look();
+  });
 }
 
 function waitForPeer(device, id, ms = 6000) {
@@ -48,6 +64,22 @@ async function main() {
   assert.deepEqual(safeSegments('C:\\Windows\\x'), ['C_', 'Windows', 'x']);
   assert.deepEqual(safeSegments('notes:v2.txt'), ['notes_v2.txt']);
 
+  // A choice of network interfaces is a clean list of names, or null for "all of them".
+  assert.equal(cleanInterfaces(undefined), null);
+  assert.equal(cleanInterfaces([]), null);
+  assert.equal(cleanInterfaces('Wi-Fi'), null);
+  assert.deepEqual(cleanInterfaces(['Wi-Fi', 'Wi-Fi', '', 7, 'ZeroTier One']), ['Wi-Fi', 'ZeroTier One']);
+  const lan = { base: 0xc0a80500, mask: 0xffffff00 }; // 192.168.5.0/24
+  assert.ok(inNetwork('192.168.5.20', lan));
+  assert.ok(!inNetwork('192.168.6.20', lan));
+  assert.ok(!inNetwork('10.193.99.219', lan));
+  assert.ok(!inNetwork('::1', lan));
+  assert.ok(inNetwork('203.0.113.9', { base: 0, mask: 0 }));
+  for (const network of listNetworks()) {
+    assert.ok(inNetwork(network.address, network));
+    assert.ok(inNetwork(network.broadcast, network));
+  }
+
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hop-smoke-'));
   const outbox = path.join(tmp, 'outbox');
   const inbox = path.join(tmp, 'inbox');
@@ -65,6 +97,9 @@ async function main() {
     const peer = await waitForPeer(mac, pc.self.id);
     await waitForPeer(pc, mac.self.id);
     console.log(`discovery ok: Mac sees ${peer.name} at ${peer.address}:${peer.port}`);
+    assert.equal(mac.discovery.countOn(listNetworks().filter((network) => inNetwork(peer.address, network))), 1);
+    assert.equal(mac.discovery.countOn([]), 0);
+    assert.ok(!('heard' in mac.discovery.list()[0]));
 
     const events = [];
     for (const type of ['start', 'progress', 'done', 'failed']) pc.server.on(type, (e) => events.push({ type, ...e }));
@@ -126,6 +161,43 @@ async function main() {
       old.close();
     }
     console.log('old peer ok');
+
+    // Limited to a network interface that isn't there, a device is off everyone's radar at
+    // once, and stays off: it neither announces itself nor listens.
+    mac.discovery.setInterfaces(['No Such Adapter']);
+    assert.deepEqual(mac.discovery.list(), []);
+    assert.deepEqual(mac.discovery.targets(), []);
+    await waitFor(pc, () => !pc.discovery.get(mac.self.id), 'still sees a device that left its network', 1000);
+    await new Promise((r) => setTimeout(r, 3500));
+    assert.deepEqual(mac.discovery.list(), []);
+    assert.equal(pc.discovery.get(mac.self.id), undefined);
+
+    // Limited to one real interface, it only hears the other device on that network, however
+    // many networks the two of them share.
+    const home = listNetworks().find((network) => inNetwork(peer.address, network));
+    mac.discovery.setInterfaces([home.name]);
+    assert.deepEqual(mac.discovery.targets(), [...new Set(listNetworks().filter((n) => n.name === home.name).map((n) => n.broadcast))]);
+    await waitForPeer(pc, mac.self.id);
+    await waitForPeer(mac, pc.self.id);
+    await new Promise((r) => setTimeout(r, 2000));
+    assert.ok(mac.discovery.allows(mac.discovery.get(pc.self.id).address));
+    assert.ok(!mac.discovery.allows('203.0.113.9'));
+    mac.discovery.setInterfaces(null);
+    assert.ok(mac.discovery.allows('203.0.113.9'));
+    console.log(`networks ok: limited to ${home.name}, then back to all ${new Set(listNetworks().map((n) => n.name)).size}`);
+
+    // The receiver hangs up on addresses outside the chosen networks.
+    const shut = new TransferServer({ decide: async () => true, downloadDir: () => inbox, allow: () => false });
+    const shutPort = await shut.start();
+    try {
+      let heard = false;
+      shut.on('message', () => (heard = true));
+      await assert.rejects(sendText({ peer: { address: '127.0.0.1', port: shutPort }, from: mac.self, text: 'hi' }));
+      assert.equal(heard, false);
+    } finally {
+      shut.stop();
+    }
+    console.log('closed networks ok');
 
     console.log('\nAll smoke tests passed.');
   } finally {

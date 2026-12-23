@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('hop', {
   rename: (name) => ipcRenderer.invoke('hop:rename', name),
   forgetTrusted: () => ipcRenderer.invoke('hop:forget-trusted'),
   setTheme: (theme) => ipcRenderer.invoke('hop:set-theme', theme),
+  networks: () => ipcRenderer.invoke('hop:networks'),
+  setNetworks: (names) => ipcRenderer.invoke('hop:set-networks', names),
   // Dropped File objects no longer carry .path; Electron resolves it here.
   pathForFile: (file) => webUtils.getPathForFile(file),
   onEvent: (callback) => {

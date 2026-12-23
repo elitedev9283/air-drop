@@ -3,9 +3,9 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const { Settings } = require('./settings');
-const { Discovery } = require('./discovery');
+const { Discovery, listNetworks, cleanInterfaces } = require('./discovery');
 const { TransferServer, sendFiles, sendText, collectItems, MAX_TEXT_BYTES } = require('./transfer');
 const { readClipboard } = require('./clipboard');
 
@@ -144,6 +144,58 @@ async function describeClipboard() {
   return { kind: 'empty' };
 }
 
+// macOS calls its interfaces en0, en7…; this maps them to the names System Settings shows
+// ("Wi-Fi", "USB 10/100/1000 LAN"). Windows already uses friendly names.
+function hardwarePortNames() {
+  if (!isMac) return Promise.resolve({});
+  return new Promise((resolve) => {
+    execFile('networksetup', ['-listallhardwareports'], { encoding: 'utf8', timeout: 3000 }, (err, stdout) => {
+      const names = {};
+      if (!err) {
+        for (const [, port, device] of stdout.matchAll(/Hardware Port: (.+)\r?\nDevice: (\S+)/g)) names[device] = port;
+      }
+      resolve(names);
+    });
+  });
+}
+
+function networkLabel(name, ports) {
+  if (ports[name]) return ports[name];
+  // ZeroTier's adapters are "feth…" on macOS and "zt…" on Linux.
+  if (/^(feth|zt)/.test(name)) return 'ZeroTier';
+  // Windows adds the ZeroTier network id: "ZeroTier One [88c5b1f3391e1f6e]".
+  return name.replace(/\s*\[[0-9a-f]{16}\]$/i, '');
+}
+
+// What the Networks dialog shows: every interface this computer has an address on (plus any
+// chosen one that's down right now), and which of them Hop is limited to (null: none, it
+// uses them all).
+async function describeNetworks() {
+  const selected = settings.get('interfaces');
+  const ports = await hardwarePortNames();
+  const byName = new Map();
+  for (const network of listNetworks()) {
+    if (!byName.has(network.name)) byName.set(network.name, []);
+    byName.get(network.name).push(network);
+  }
+  const interfaces = [...byName].map(([name, networks]) => ({
+    name,
+    label: networkLabel(name, ports),
+    addresses: networks.map((network) => network.address),
+    peers: discovery.countOn(networks),
+    connected: true,
+  }));
+  for (const name of selected || []) {
+    if (!byName.has(name)) interfaces.push({ name, label: networkLabel(name, ports), addresses: [], peers: 0, connected: false });
+  }
+  // Two adapters that would read the same get their full names back.
+  for (const item of interfaces) {
+    if (interfaces.filter((other) => other.label === item.label).length < 2) continue;
+    item.unique = item.name.startsWith(item.label) ? item.name : `${item.label} (${item.name})`;
+  }
+  return { selected, interfaces: interfaces.map(({ unique, ...item }) => ({ ...item, label: unique || item.label })) };
+}
+
 const THEMES = ['system', 'light', 'dark'];
 
 // The window chrome the CSS can't reach: Windows caption buttons and the solid fallback background.
@@ -270,13 +322,25 @@ function selfInfo() {
 }
 
 function registerIpc() {
-  ipcMain.handle('hop:init', () => ({
+  ipcMain.handle('hop:init', async () => ({
     self: selfInfo(),
     peers: discovery.list(),
     downloadDir: settings.get('downloadDir'),
     trustedCount: Object.keys(settings.get('trusted')).length,
     theme: settings.get('theme'),
+    networks: await describeNetworks(),
   }));
+
+  ipcMain.handle('hop:networks', () => describeNetworks());
+
+  // `names`: the interfaces to stay on, or null (or nothing chosen) for every network.
+  ipcMain.handle('hop:set-networks', (_event, names) => {
+    const interfaces = cleanInterfaces(names);
+    settings.set('interfaces', interfaces);
+    discovery.setInterfaces(interfaces);
+    log('networks:', interfaces ? interfaces.join(', ') : 'all');
+    return describeNetworks();
+  });
 
   // The page's prefers-color-scheme, vibrancy and acrylic all follow nativeTheme.themeSource.
   ipcMain.handle('hop:set-theme', (_event, theme) => {
@@ -423,12 +487,19 @@ async function start() {
     name: defaultDeviceName() + (profile ? ` (${profile})` : ''),
     downloadDir: path.join(app.getPath('downloads'), 'Hop'),
     theme: 'system',
+    interfaces: null,
   });
   if (!THEMES.includes(settings.get('theme'))) settings.set('theme', 'system');
+  settings.set('interfaces', cleanInterfaces(settings.get('interfaces')));
   nativeTheme.themeSource = settings.get('theme');
   nativeTheme.on('updated', applyThemeToWindow);
 
-  server = new TransferServer({ decide, downloadDir: () => settings.get('downloadDir') });
+  server = new TransferServer({
+    decide,
+    downloadDir: () => settings.get('downloadDir'),
+    // Devices on a network Hop was switched off for can't reach it either.
+    allow: (address) => !discovery || discovery.allows(address),
+  });
   const port = await server.start();
   log(`transfer server on port ${port}`);
   server.on('start', (e) => {
@@ -454,11 +525,11 @@ async function start() {
     notify(`${e.from.name}: ${line.length > 120 ? `${line.slice(0, 120)}…` : line}`);
   });
 
-  discovery = new Discovery({ ...selfInfo(), port });
+  discovery = new Discovery({ ...selfInfo(), port }, { interfaces: settings.get('interfaces') });
   discovery.on('change', (peers) => emit({ type: 'peers', peers }));
   discovery.on('error', (err) => log('discovery error:', err.message));
   discovery.start();
-  log('discovery started');
+  log('discovery started on', settings.get('interfaces')?.join(', ') || 'all networks');
 
   registerIpc();
   createWindow();

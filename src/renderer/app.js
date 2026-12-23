@@ -20,6 +20,8 @@ const els = {
   changeDir: $('changeDir'),
   forgetTrusted: $('forgetTrusted'),
   themeSwitch: $('themeSwitch'),
+  networks: $('networks'),
+  settingsModal: $('settingsModal'),
   trustedDot: $('trustedDot'),
   dropLabel: $('dropLabel'),
   modal: $('modal'),
@@ -57,12 +59,15 @@ const state = {
   trustedCount: 0,
   dropTarget: null,
   clipKind: 'empty', // what a click on a device would send: 'files' | 'image' | 'text' | 'empty'
+  // `selected`: names of the interfaces Hop is limited to, or null when it uses them all.
+  networks: { selected: null, interfaces: [] },
 };
 
 // ---------- formatting ----------
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const plural = new Intl.PluralRules('en-US');
+const listing = new Intl.ListFormat('en-US', { type: 'conjunction' });
 
 // Base 1000, like Finder and the rest of Apple's software.
 function formatBytes(bytes) {
@@ -200,8 +205,10 @@ function renderHint() {
   const count = state.peers.size;
   els.hint.classList.toggle('searching', count === 0);
   if (count === 0) {
+    const only = chosenNetworks();
     els.hintTitle.textContent = 'Looking for nearby devices';
-    els.hintSub.textContent = 'Open Hop on another computer on the same Wi‑Fi network.';
+    if (only.length === 0) els.hintSub.textContent = 'Open Hop on another computer on the same Wi‑Fi network.';
+    else els.hintSub.textContent = `Only looking on ${only.length === 1 ? only[0] : `${only.length} networks`}. Open Hop on another computer there.`;
   } else {
     els.hintTitle.textContent = 'Drag files onto a device to send them';
     els.hintSub.textContent =
@@ -535,7 +542,7 @@ function endDrag() {
 }
 
 window.addEventListener('dragenter', (e) => {
-  if (!hasFiles(e) || showing) return;
+  if (!hasFiles(e) || showing || networksDialog) return;
   e.preventDefault();
   if (dragDepth++ === 0) {
     document.body.classList.add('dragging');
@@ -563,7 +570,7 @@ window.addEventListener('drop', (e) => {
   e.preventDefault();
   const target = state.dropTarget || soleTarget();
   endDrag();
-  if (showing) return;
+  if (showing || networksDialog) return;
   const paths = [...(e.dataTransfer?.files || [])].map((file) => api.pathForFile(file)).filter(Boolean);
   if (!paths.length) return;
   if (!target) {
@@ -854,22 +861,25 @@ function showMessage(message) {
 }
 
 // Clicking outside the card leaves it alone (text is easy to lose); Esc and Close dismiss it.
+// A text that arrives while the Networks dialog is up opens over it, so it goes first.
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (showing || confirming)) {
+  if (e.key === 'Escape' && (showing || networksDialog || confirming)) {
     e.preventDefault();
     if (showing) showing.close();
+    else if (networksDialog) networksDialog.close();
     else closeConfirm();
     return;
   }
-  if (!showing) return;
+  const card = showing?.card || networksDialog?.card;
+  if (!card) return;
   // Ctrl/⌘C with nothing selected copies the whole text.
-  if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && !String(getSelection())) {
+  if (showing && e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && !String(getSelection())) {
     e.preventDefault();
     showing.copy();
   }
   // Tab stays inside the card while it's open.
   if (e.key === 'Tab') {
-    const stops = [...showing.card.querySelectorAll('button, [tabindex="0"]')];
+    const stops = [...card.querySelectorAll('button, [tabindex="0"]')];
     const at = stops.indexOf(document.activeElement);
     e.preventDefault();
     stops[(at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
@@ -1063,6 +1073,139 @@ els.changeDir.addEventListener('click', async () => {
 });
 els.forgetTrusted.addEventListener('click', async () => setTrustedCount(await api.forgetTrusted()));
 
+// ---------- networks ----------
+
+let networksDialog = null; // { card, close } while the Networks dialog is up
+
+// The names to show for the interfaces Hop is limited to; none when it uses every network.
+function chosenNetworks() {
+  const { selected, interfaces } = state.networks;
+  return (selected || []).map((name) => interfaces.find((item) => item.name === name)?.label || name);
+}
+
+function setNetworks(networks) {
+  state.networks = networks;
+  const only = chosenNetworks();
+  els.networks.classList.toggle('on', only.length > 0);
+  els.networks.title = only.length ? `Networks: only ${listing.format(only)}` : 'Networks: all';
+  renderHint();
+}
+
+function networkRow(title, sub) {
+  const row = el('button', 'net-row');
+  row.setAttribute('role', 'checkbox');
+  const body = el('div', 'net-text');
+  body.append(text('div', 'net-name', title), text('div', 'net-sub', sub));
+  row.append(body, el('span', 'net-check', glyphs.check));
+  return row;
+}
+
+// A computer is often on several networks at once: Wi-Fi, a VPN such as ZeroTier, a virtual
+// machine's switch. Hop uses them all unless some are picked here; then it only looks for
+// devices on those, and can only be seen and reached from those.
+async function openNetworks() {
+  if (networksDialog || showing) return;
+  const pending = { card: null, close: () => {} };
+  networksDialog = pending; // taken while the list loads, so a double click opens one dialog
+  let data = state.networks;
+  try {
+    data = await api.networks();
+  } catch {
+    // Show what was known at launch.
+  }
+  if (networksDialog !== pending) return;
+  setNetworks(data);
+
+  const chosen = new Set(data.selected || []); // empty: every network
+  const card = el('div', 'dialog');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', 'Networks');
+  const head = el('div', 'sheet-text');
+  head.append(
+    text('div', 'sheet-title', 'Networks'),
+    text('div', 'sheet-sub', 'Choose where Hop looks for devices. It stays invisible on the networks you leave out.'),
+  );
+
+  const list = el('div', 'net-list');
+  const all = networkRow('All networks', 'Every network this computer is on');
+  const allGroup = el('div', 'net-group');
+  allGroup.append(all);
+  list.append(allGroup);
+
+  const rows = new Map(); // interface name -> row
+  const group = el('div', 'net-group');
+  for (const item of data.interfaces) {
+    const found = item.peers ? ` · ${pluralize(item.peers, 'device', 'devices')}` : '';
+    const row = networkRow(item.label, item.connected ? `${item.addresses.join(', ')}${found}` : 'Not connected');
+    row.classList.toggle('off', !item.connected);
+    if (item.label !== item.name) row.title = item.name;
+    row.addEventListener('click', () => {
+      if (!chosen.delete(item.name)) chosen.add(item.name);
+      update();
+    });
+    rows.set(item.name, row);
+    group.append(row);
+  }
+  if (rows.size) list.append(group);
+  else list.append(text('div', 'net-empty', 'This computer isn’t connected to a network.'));
+
+  function update() {
+    all.setAttribute('aria-checked', String(chosen.size === 0));
+    for (const [name, row] of rows) row.setAttribute('aria-checked', String(chosen.has(name)));
+  }
+  all.addEventListener('click', () => {
+    chosen.clear();
+    update();
+  });
+  update();
+
+  const actions = el('div', 'actions');
+  const cancel = text('button', 'btn', 'Cancel');
+  const done = text('button', 'btn primary', 'Done');
+  actions.append(cancel, done);
+  card.append(head, list, actions);
+
+  const close = () => {
+    if (networksDialog?.card !== card || card.classList.contains('out')) return;
+    card.classList.add('out');
+    els.settingsModal.classList.add('out');
+    card.addEventListener('animationend', () => {
+      card.remove();
+      networksDialog = null;
+      els.settingsModal.hidden = true;
+      els.settingsModal.classList.remove('out');
+    });
+  };
+  cancel.addEventListener('click', close);
+  done.addEventListener('click', async () => {
+    done.disabled = true;
+    try {
+      setNetworks(await api.setNetworks(chosen.size ? [...chosen] : null));
+    } catch (err) {
+      toast(`Couldn’t change the networks: ${err.message}`);
+    }
+    close();
+  });
+
+  networksDialog = { card, close };
+  els.settingsModal.hidden = false;
+  els.settingsModal.append(card);
+
+  // Grows out of the button that opened it.
+  const box = card.getBoundingClientRect();
+  const origin = centerOf(els.networks);
+  card.style.transformOrigin = `${origin.x - box.left}px ${origin.y - box.top}px`;
+  card.classList.add('in');
+  done.focus();
+}
+
+els.networks.addEventListener('click', openNetworks);
+// Nothing is lost by dismissing this one, so a click outside it cancels.
+els.settingsModal.addEventListener('click', (e) => {
+  if (e.target === els.settingsModal) networksDialog?.close();
+});
+
 window.addEventListener('resize', layout);
 
 function renderTheme(theme) {
@@ -1097,6 +1240,7 @@ async function main() {
   renderSelf();
   renderDownloads();
   setTrustedCount(data.trustedCount);
+  if (data.networks) setNetworks(data.networks);
   renderPeers();
   api.onEvent(handle);
   refreshClip();
