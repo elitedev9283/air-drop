@@ -193,7 +193,7 @@
 
   // ---------- Analytics for the private dashboard ----------
   // Cookieless: the server only keeps daily counts. Only the Vercel deploy has the API,
-  // so the GitHub Pages mirror and local files skip it.
+  // so a copy hosted on GitHub Pages and local files skip it.
   const tracking = location.protocol === 'https:' && !location.hostname.endsWith('github.io');
   function track(event) {
     if (!tracking) return;

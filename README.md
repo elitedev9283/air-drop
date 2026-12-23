@@ -55,7 +55,7 @@ npm run dist       # build an installer for the current OS
 - UI screenshots with demo data: `npx electron scripts/screenshot.js out.png "demo=offer&platform=darwin" 1500 dark`. The scenarios (`confirm-text`, `message`, …) are listed at the top of `src/renderer/demo.js`.
 - Regenerate the icon: `npx electron scripts/render-icon.js`.
 
-Pushing a tag like `v0.2.0` builds the installers on GitHub Actions and publishes them as a release. The website in `site/` is a static site with a few serverless functions: point a Vercel project at the `site` folder and it redeploys on every push to `main`; `npx vercel deploy --prod --yes` from the repo root deploys it by hand. `.github/workflows/pages.yml` can mirror it to GitHub Pages.
+Pushing a tag like `v0.2.0` builds the installers on GitHub Actions and publishes them as a release. The website in `site/` is a static site with a few serverless functions: point a Vercel project at the `site` folder and it redeploys on every push to `main`; `npx vercel deploy --prod --yes` from the repo root deploys it by hand.
 
 ## Under the hood
 
