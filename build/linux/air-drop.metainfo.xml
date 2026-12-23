@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What Linux software centres show about Air Drop once it's installed: its name, what it
+     does and who makes it. Installed to /usr/share/metainfo by the .deb (see package.json). -->
+<component type="desktop-application">
+  <id>io.github.elitedev9283.airdrop</id>
+  <name>Air Drop</name>
+  <summary>Send files between your computers over the local network</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.elitedev9283">
+    <name>EliteHacker</name>
+  </developer>
+  <!-- The same, for AppStream before 1.0 (Ubuntu 22.04). -->
+  <developer_name>EliteHacker</developer_name>
+  <description>
+    <p>Air Drop sends files, folders, screenshots and text between your Mac, your Windows PC and your Linux desktop. Open it on two computers on the same network and they find each other: drag a file onto the other one and it's there.</p>
+    <p>Everything goes straight from one computer to the other over your own network. There's no cloud and no account.</p>
+  </description>
+  <launchable type="desktop-id">air-drop.desktop</launchable>
+  <url type="homepage">https://github.com/elitedev9283/air-drop</url>
+  <url type="bugtracker">https://github.com/elitedev9283/air-drop/issues</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+</component>

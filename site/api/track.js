@@ -35,7 +35,7 @@ function source(ref, utm, self) {
 
 const device = (ua) => (/iPad|Tablet/i.test(ua) ? 'tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'mobile' : 'desktop');
 
-// Which system the visitor is on — the number that matters for a Mac + Windows app.
+// Which system the visitor is on — the number that matters for a desktop app.
 function system(ua) {
   if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
   if (/Android/i.test(ua)) return 'android';

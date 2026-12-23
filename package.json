@@ -1,9 +1,10 @@
 {
   "name": "air-drop",
   "productName": "Air Drop",
+  "desktopName": "air-drop.desktop",
   "version": "1.0.0",
   "description": "File transfer between Mac, Windows and Linux over your local network.",
-  "author": "0xCodez",
+  "author": "EliteHacker",
   "homepage": "https://github.com/elitedev9283/air-drop",
   "license": "MIT",
   "private": true,
@@ -73,8 +74,13 @@
       "category": "Utility",
       "executableName": "air-drop",
       "artifactName": "Air-Drop-linux-x64.${ext}",
-      "maintainer": "elitedev9283 <elitedev9283@users.noreply.github.com>",
+      "maintainer": "EliteHacker <elitedev9283@users.noreply.github.com>",
       "synopsis": "Send files between your computers over the local network"
+    },
+    "deb": {
+      "fpm": [
+        "build/linux/air-drop.metainfo.xml=/usr/share/metainfo/io.github.elitedev9283.airdrop.metainfo.xml"
+      ]
     }
   },
   "devDependencies": {

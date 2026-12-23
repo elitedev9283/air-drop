@@ -1,10 +1,13 @@
-// Renders the app icon (build/icon.png, 1024×1024) from the SVG below.
+// Renders the app icon (build/icon.png, 1024×1024) from the SVG below, and from it the sizes
+// a Linux desktop looks icons up by (build/icons/48x48.png and so on).
 // Run with: npx electron scripts/render-icon.js [out.png]
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const SIZE = 1024;
+// Without these in the package, Linux shows a blank icon in the dock and the app grid.
+const LINUX_SIZES = [16, 24, 32, 48, 64, 96, 128, 256, 512];
 const f = (v) => v.toFixed(2);
 
 // Apple's continuous-curvature rounded rect (the macOS icon "squircle"): each corner is three
@@ -178,9 +181,18 @@ app.whenReady().then(async () => {
   await win.loadURL(`data:text/html,${encodeURIComponent(`<body style="margin:0;background:transparent">${svg}</body>`)}`);
   await new Promise((resolve) => setTimeout(resolve, 300));
   const image = (await win.webContents.capturePage()).resize({ width: SIZE, height: SIZE, quality: 'best' });
-  const out = path.resolve(process.argv.slice(2).find((arg) => arg.endsWith('.png')) || path.join(__dirname, '..', 'build', 'icon.png'));
+  const appIcon = path.join(__dirname, '..', 'build', 'icon.png');
+  const out = path.resolve(process.argv.slice(2).find((arg) => arg.endsWith('.png')) || appIcon);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, image.toPNG());
   console.log(`wrote ${out}`);
+  if (out === appIcon) {
+    const dir = path.join(path.dirname(appIcon), 'icons');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const size of LINUX_SIZES) {
+      fs.writeFileSync(path.join(dir, `${size}x${size}.png`), image.resize({ width: size, height: size, quality: 'best' }).toPNG());
+    }
+    console.log(`wrote ${LINUX_SIZES.length} sizes to ${dir}`);
+  }
   app.quit();
 });
