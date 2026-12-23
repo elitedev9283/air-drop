@@ -111,7 +111,7 @@ class TransferServer extends EventEmitter {
   // decide(offer) -> Promise<boolean>: ask the user (or the trust list) whether to accept.
   // downloadDir() -> string: where accepted files go.
   // allow(address) -> boolean: whether to talk to that address at all (optional; used to
-  // keep Hop off the networks the user switched it off for).
+  // keep Air Drop off the networks the user switched it off for).
   constructor({ decide, downloadDir, allow = () => true }) {
     super();
     this.decide = decide;
@@ -141,9 +141,9 @@ class TransferServer extends EventEmitter {
   }
 
   async route(req, res) {
-    // To a network Hop isn't using, this device isn't there: hang up without a word.
+    // To a network Air Drop isn't using, this device isn't there: hang up without a word.
     if (!this.allow(req.socket.remoteAddress)) return req.socket.destroy();
-    const url = new URL(req.url, 'http://hop');
+    const url = new URL(req.url, 'http://airdrop');
     if (req.method === 'POST' && url.pathname === '/offer') return this.handleOffer(req, res);
     if (req.method === 'PUT' && url.pathname === '/file') return this.handleFile(req, res, url);
     if (req.method === 'POST' && url.pathname === '/cancel') return this.handleCancel(req, res, url);
@@ -222,12 +222,12 @@ class TransferServer extends EventEmitter {
 
   async handleFile(req, res, url) {
     const session = this.sessions.get(url.searchParams.get('t'));
-    if (!session || req.headers['x-hop-token'] !== session.token) return reply(res, 403, { error: 'Unknown transfer' });
+    if (!session || req.headers['x-airdrop-token'] !== session.token) return reply(res, 403, { error: 'Unknown transfer' });
     const index = Number(url.searchParams.get('i'));
     const item = session.items[index];
     if (!item || item.dir || session.done.has(index)) return reply(res, 400, { error: 'Bad file index' });
 
-    const partial = `${item.dest}.hop-part`;
+    const partial = `${item.dest}.airdrop-part`;
     let bytes = 0;
     try {
       await fsp.mkdir(path.dirname(item.dest), { recursive: true });
@@ -254,7 +254,7 @@ class TransferServer extends EventEmitter {
 
   async handleCancel(req, res, url) {
     const session = this.sessions.get(url.searchParams.get('t'));
-    if (!session || req.headers['x-hop-token'] !== session.token) return reply(res, 403, { error: 'Unknown transfer' });
+    if (!session || req.headers['x-airdrop-token'] !== session.token) return reply(res, 403, { error: 'Unknown transfer' });
     this.fail(session, 'Cancelled by sender');
     reply(res, 200, { ok: true });
   }
@@ -399,7 +399,7 @@ async function sendFiles({ peer, from, paths, onProgress = () => {}, signal }) {
       const res = await request(peer, {
         method: 'PUT',
         urlPath: `/file?t=${transferId}&i=${index}`,
-        headers: { 'x-hop-token': token, 'content-length': item.size, 'content-type': 'application/octet-stream' },
+        headers: { 'x-airdrop-token': token, 'content-length': item.size, 'content-type': 'application/octet-stream' },
         body: stream,
         signal,
       });
@@ -407,7 +407,7 @@ async function sendFiles({ peer, from, paths, onProgress = () => {}, signal }) {
     }
   } catch (err) {
     // Tell the receiver to clean up; it may already be gone, so ignore failures.
-    request(peer, { method: 'POST', urlPath: `/cancel?t=${transferId}`, headers: { 'x-hop-token': token } }).catch(() => {});
+    request(peer, { method: 'POST', urlPath: `/cancel?t=${transferId}`, headers: { 'x-airdrop-token': token } }).catch(() => {});
     throw err;
   }
 
@@ -430,7 +430,7 @@ async function sendText({ peer, from, text, signal }) {
   });
   // Versions before 0.3 only know about files.
   if (res.status === 404) {
-    throw Object.assign(new Error(`Update Hop on ${peer.name || 'the other device'} to send it text.`), { code: 'UNSUPPORTED' });
+    throw Object.assign(new Error(`Update Air Drop on ${peer.name || 'the other device'} to send it text.`), { code: 'UNSUPPORTED' });
   }
   if (res.status !== 200) throw new Error(res.json.error || `Peer refused (${res.status})`);
   return { bytes };

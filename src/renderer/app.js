@@ -1,5 +1,5 @@
-const api = window.hop;
-const fx = window.hopFx;
+const api = window.airdrop;
+const fx = window.airdropFx;
 const params = new URLSearchParams(location.search);
 document.body.classList.add(`platform-${params.get('platform') || 'web'}`, `material-${params.get('material') || 'none'}`);
 
@@ -65,7 +65,7 @@ const state = {
   trustedCount: 0,
   dropTarget: null,
   clipKind: 'empty', // what a click on a device would send: 'files' | 'image' | 'text' | 'empty'
-  // `selected`: names of the interfaces Hop is limited to, or null when it uses them all.
+  // `selected`: names of the interfaces Air Drop is limited to, or null when it uses them all.
   networks: { selected: null, interfaces: [] },
 };
 
@@ -285,10 +285,10 @@ function renderHint() {
   } else if (mine) {
     els.hintTitle.textContent = 'Looking for your devices';
     if (others > 0) els.hintSub.textContent = `${pluralize(others, 'other device is', 'other devices are')} nearby. Switch to Everyone to see ${others === 1 ? 'it' : 'them'}.`;
-    else els.hintSub.textContent = `${where}Open Hop on one of your devices.`;
+    else els.hintSub.textContent = `${where}Open Air Drop on one of your devices.`;
   } else {
     els.hintTitle.textContent = 'Looking for nearby devices';
-    els.hintSub.textContent = where ? `${where}Open Hop on another computer there.` : 'Open Hop on another computer on the same Wi‑Fi network.';
+    els.hintSub.textContent = where ? `${where}Open Air Drop on another computer there.` : 'Open Air Drop on another computer on the same Wi‑Fi network.';
   }
 }
 
@@ -405,7 +405,7 @@ async function send(peerId, paths, text) {
   }
 }
 
-// ---------- the "hop" ----------
+// ---------- the "drop" ----------
 
 function baseName(p) {
   return p.split(/[\\/]/).filter(Boolean).pop() || p;
@@ -483,7 +483,7 @@ function snippet(value, max) {
 }
 
 // A little card flies from `from` to the target avatar along an arc, trailing light,
-// and the avatar "gulps" it. With `burst`, the hop fires as it lands.
+// and the avatar "gulps" it. With `burst`, the drop fires as it lands.
 function fly(chip, from, targetAvatar, { burst = false } = {}) {
   if (!targetAvatar) return Promise.resolve();
   const flyer = el('div', 'flyer');
@@ -1233,7 +1233,7 @@ arrowKeys(els.themeSwitch);
 
 let networksDialog = null; // { card, close } while the Networks dialog is up
 
-// The names to show for the interfaces Hop is limited to; none when it uses every network.
+// The names to show for the interfaces Air Drop is limited to; none when it uses every network.
 function chosenNetworks() {
   const { selected, interfaces } = state.networks;
   return (selected || []).map((name) => interfaces.find((item) => item.name === name)?.label || name);
@@ -1257,7 +1257,7 @@ function networkRow(title, sub) {
 }
 
 // A computer is often on several networks at once: Wi-Fi, a VPN such as ZeroTier, a virtual
-// machine's switch. Hop uses them all unless some are picked here; then it only looks for
+// machine's switch. Air Drop uses them all unless some are picked here; then it only looks for
 // devices on those, and can only be seen and reached from those.
 async function openNetworks() {
   if (networksDialog || showing) return;
@@ -1280,7 +1280,7 @@ async function openNetworks() {
   const head = el('div', 'sheet-text');
   head.append(
     text('div', 'sheet-title', 'Networks'),
-    text('div', 'sheet-sub', 'Choose where Hop looks for devices. It stays invisible on the networks you leave out.'),
+    text('div', 'sheet-sub', 'Choose where Air Drop looks for devices. It stays invisible on the networks you leave out.'),
   );
 
   const list = el('div', 'net-list');

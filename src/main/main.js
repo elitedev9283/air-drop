@@ -16,12 +16,12 @@ const CLIP_IMAGE_MAX_AGE_MS = 60 * 60 * 1000;
 const isMac = process.platform === 'darwin';
 const isWindows = process.platform === 'win32';
 
-// HOP_PROFILE=b runs a second, independent copy on the same machine (handy for testing).
-const profile = process.env.HOP_PROFILE;
-if (profile) app.setPath('userData', path.join(app.getPath('appData'), `Hop-${profile}`));
+// AIRDROP_PROFILE=b runs a second, independent copy on the same machine (handy for testing).
+const profile = process.env.AIRDROP_PROFILE;
+if (profile) app.setPath('userData', path.join(app.getPath('appData'), `Air Drop-${profile}`));
 
 // Startup log, so a launch that silently hangs can be diagnosed:
-// macOS ~/Library/Logs/Hop/main.log, Windows %APPDATA%\Hop\logs\main.log.
+// macOS ~/Library/Logs/Air Drop/main.log, Windows %APPDATA%\Air Drop\logs\main.log.
 const logFile = path.join(app.getPath('logs'), 'main.log');
 function log(...parts) {
   const line = `[${new Date().toISOString()}] ${parts.join(' ')}`;
@@ -65,7 +65,7 @@ function windowMaterial() {
 }
 
 function emit(event) {
-  win?.webContents.send('hop:event', event);
+  win?.webContents.send('airdrop:event', event);
 }
 
 function showWindow() {
@@ -77,7 +77,7 @@ function showWindow() {
 
 function notify(body) {
   if (win?.isFocused() || !Notification.isSupported()) return;
-  const n = new Notification({ title: 'Hop', body, silent: false });
+  const n = new Notification({ title: 'Air Drop', body, silent: false });
   n.on('click', showWindow);
   n.show();
 }
@@ -90,7 +90,7 @@ function describeFiles(count, firstName) {
 // A copied bitmap (a screenshot, say) has no file behind it, so it becomes a PNG in the temp
 // folder and travels like any other file. Older ones are swept out as new ones are made.
 function saveClipboardImage(png) {
-  const dir = path.join(app.getPath('temp'), 'Hop Clipboard');
+  const dir = path.join(app.getPath('temp'), 'Air Drop Clipboard');
   fs.mkdirSync(dir, { recursive: true });
   for (const name of fs.readdirSync(dir)) {
     const file = path.join(dir, name);
@@ -168,7 +168,7 @@ function networkLabel(name, ports) {
 }
 
 // What the Networks dialog shows: every interface this computer has an address on (plus any
-// chosen one that's down right now), and which of them Hop is limited to (null: none, it
+// chosen one that's down right now), and which of them Air Drop is limited to (null: none, it
 // uses them all).
 async function describeNetworks() {
   const selected = settings.get('interfaces');
@@ -241,7 +241,7 @@ function createWindow() {
     height: 660,
     minWidth: 400,
     minHeight: 580,
-    title: 'Hop',
+    title: 'Air Drop',
     show: false,
     icon: path.join(__dirname, '../../build/icon.png'),
     backgroundColor: material === 'none' ? (dark ? '#1c1c1e' : '#f5f5f7') : '#00000000',
@@ -303,13 +303,13 @@ function createTray() {
   if (!isWindows) return;
   const icon = nativeImage.createFromPath(path.join(__dirname, '../../build/icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip('Hop');
+  tray.setToolTip('Air Drop');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open Hop', click: showWindow },
+      { label: 'Open Air Drop', click: showWindow },
       { label: 'Show Received Files', click: () => shell.openPath(settings.get('downloadDir')) },
       { type: 'separator' },
-      { label: 'Quit Hop', click: () => app.quit() },
+      { label: 'Quit Air Drop', click: () => app.quit() },
     ]),
   );
   tray.on('click', showWindow);
@@ -349,7 +349,7 @@ function selfInfo() {
 }
 
 function registerIpc() {
-  ipcMain.handle('hop:init', async () => ({
+  ipcMain.handle('airdrop:init', async () => ({
     self: selfInfo(),
     peers: discovery.list(),
     downloadDir: settings.get('downloadDir'),
@@ -361,7 +361,7 @@ function registerIpc() {
 
   // Adds a device to "My devices" or takes it out. Its details come from the radar when
   // it's there, otherwise from what the window knows (an offer from it, say).
-  ipcMain.handle('hop:set-device', (_event, device, added) => {
+  ipcMain.handle('airdrop:set-device', (_event, device, added) => {
     const id = String(device?.id || '');
     const devices = { ...settings.get('devices') };
     if (!id) return devices;
@@ -371,10 +371,10 @@ function registerIpc() {
     return devices;
   });
 
-  ipcMain.handle('hop:networks', () => describeNetworks());
+  ipcMain.handle('airdrop:networks', () => describeNetworks());
 
   // `names`: the interfaces to stay on, or null (or nothing chosen) for every network.
-  ipcMain.handle('hop:set-networks', (_event, names) => {
+  ipcMain.handle('airdrop:set-networks', (_event, names) => {
     const interfaces = cleanInterfaces(names);
     settings.set('interfaces', interfaces);
     discovery.setInterfaces(interfaces);
@@ -383,14 +383,14 @@ function registerIpc() {
   });
 
   // The page's prefers-color-scheme, vibrancy and acrylic all follow nativeTheme.themeSource.
-  ipcMain.handle('hop:set-theme', (_event, theme) => {
+  ipcMain.handle('airdrop:set-theme', (_event, theme) => {
     if (!THEMES.includes(theme)) return settings.get('theme');
     settings.set('theme', theme);
     nativeTheme.themeSource = theme;
     return theme;
   });
 
-  ipcMain.handle('hop:send', (_event, peerId, paths) => {
+  ipcMain.handle('airdrop:send', (_event, peerId, paths) => {
     const peer = discovery.get(peerId);
     if (!peer) throw new Error('This device is no longer online.');
     const id = crypto.randomUUID();
@@ -422,7 +422,7 @@ function registerIpc() {
   });
 
   // What a click on a device would send right now. `peek` only answers with the kind, cheaply.
-  ipcMain.handle('hop:clipboard', async (_event, peek) => {
+  ipcMain.handle('airdrop:clipboard', async (_event, peek) => {
     try {
       return peek ? { kind: (await readClipboard({ peek: true })).kind } : await describeClipboard();
     } catch (err) {
@@ -431,7 +431,7 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('hop:send-text', (_event, peerId, text) => {
+  ipcMain.handle('airdrop:send-text', (_event, peerId, text) => {
     const peer = discovery.get(peerId);
     if (!peer) throw new Error('This device is no longer online.');
     if (typeof text !== 'string' || !text.trim()) throw new Error('Nothing to send');
@@ -452,12 +452,12 @@ function registerIpc() {
     return id;
   });
 
-  ipcMain.handle('hop:copy-text', async (_event, text) => {
+  ipcMain.handle('airdrop:copy-text', async (_event, text) => {
     if (typeof text === 'string') await clipboard.writeText(text);
   });
 
   // Text from another device is untrusted: only plain web links may be opened.
-  ipcMain.handle('hop:open-link', (_event, link) => {
+  ipcMain.handle('airdrop:open-link', (_event, link) => {
     try {
       const url = new URL(String(link));
       if (url.protocol === 'http:' || url.protocol === 'https:') shell.openExternal(url.href);
@@ -466,9 +466,9 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('hop:cancel', (_event, id) => outgoing.get(id)?.abort());
+  ipcMain.handle('airdrop:cancel', (_event, id) => outgoing.get(id)?.abort());
 
-  ipcMain.handle('hop:offer-reply', (_event, id, accepted, trust) => {
+  ipcMain.handle('airdrop:offer-reply', (_event, id, accepted, trust) => {
     const resolve = pendingOffers.get(id);
     if (!resolve) return;
     win?.flashFrame(false);
@@ -478,7 +478,7 @@ function registerIpc() {
     resolve(Boolean(accepted));
   });
 
-  ipcMain.handle('hop:pick', async () => {
+  ipcMain.handle('airdrop:pick', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Choose Files to Send',
       buttonLabel: 'Send',
@@ -488,14 +488,14 @@ function registerIpc() {
     return canceled ? [] : filePaths;
   });
 
-  ipcMain.handle('hop:reveal', (_event, target) => {
+  ipcMain.handle('airdrop:reveal', (_event, target) => {
     const root = settings.get('downloadDir');
     if (typeof target === 'string' && path.resolve(target).startsWith(root)) shell.showItemInFolder(target);
   });
 
-  ipcMain.handle('hop:open-downloads', () => shell.openPath(settings.get('downloadDir')));
+  ipcMain.handle('airdrop:open-downloads', () => shell.openPath(settings.get('downloadDir')));
 
-  ipcMain.handle('hop:choose-download-dir', async () => {
+  ipcMain.handle('airdrop:choose-download-dir', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Choose Where to Save Received Files',
       buttonLabel: 'Choose',
@@ -506,7 +506,7 @@ function registerIpc() {
     return settings.get('downloadDir');
   });
 
-  ipcMain.handle('hop:rename', (_event, name) => {
+  ipcMain.handle('airdrop:rename', (_event, name) => {
     const clean = String(name || '').trim().slice(0, 40);
     if (clean) {
       settings.set('name', clean);
@@ -515,7 +515,7 @@ function registerIpc() {
     return settings.get('name');
   });
 
-  ipcMain.handle('hop:forget-trusted', () => {
+  ipcMain.handle('airdrop:forget-trusted', () => {
     settings.set('trusted', {});
     return 0;
   });
@@ -525,7 +525,7 @@ async function start() {
   log('app ready');
   settings = new Settings(app.getPath('userData'), {
     name: defaultDeviceName() + (profile ? ` (${profile})` : ''),
-    downloadDir: path.join(app.getPath('downloads'), 'Hop'),
+    downloadDir: path.join(app.getPath('downloads'), 'Air Drop'),
     theme: 'system',
     interfaces: null,
     devices: {},
@@ -539,7 +539,7 @@ async function start() {
   server = new TransferServer({
     decide,
     downloadDir: () => settings.get('downloadDir'),
-    // Devices on a network Hop was switched off for can't reach it either.
+    // Devices on a network Air Drop was switched off for can't reach it either.
     allow: (address) => !discovery || discovery.allows(address),
   });
   const port = await server.start();
@@ -582,7 +582,7 @@ async function start() {
 }
 
 if (!profile && !app.requestSingleInstanceLock()) {
-  log('another Hop is already running; handing over to it');
+  log('another Air Drop is already running; handing over to it');
   app.quit();
 } else {
   app.on('second-instance', showWindow);
@@ -591,7 +591,7 @@ if (!profile && !app.requestSingleInstanceLock()) {
     .then(start)
     .catch((err) => {
       log('startup failed:', err.stack || err);
-      dialog.showErrorBox('Hop couldn’t start', String(err.stack || err));
+      dialog.showErrorBox('Air Drop couldn’t start', String(err.stack || err));
       app.exit(1);
     });
   app.on('activate', showWindow);

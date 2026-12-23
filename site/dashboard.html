@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Hop Analytics</title>
+    <title>Air Drop Analytics</title>
     <link rel="icon" type="image/png" href="assets/icon.png" />
     <link rel="stylesheet" href="dashboard.css" />
     <script>
       // Same saved Light / Dark choice as the main site, applied before first paint.
       try {
-        const theme = localStorage.getItem('hop-theme');
+        const theme = localStorage.getItem('airdrop-theme');
         if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
       } catch {}
     </script>
@@ -20,7 +20,7 @@
     <main class="login" id="login" hidden>
       <form class="login-card" id="loginForm" autocomplete="off">
         <img src="assets/icon.png" alt="" width="64" height="64" />
-        <h1>Hop Analytics</h1>
+        <h1>Air Drop Analytics</h1>
         <p class="muted">Private. Enter the dashboard password.</p>
         <label class="sr-only" for="password">Password</label>
         <input id="password" type="password" placeholder="Password" required autocomplete="current-password" />
@@ -34,7 +34,7 @@
       <header class="top">
         <a class="brand" href="./" title="Back to the site">
           <img src="assets/icon.png" alt="" width="28" height="28" />
-          <span>Hop Analytics</span>
+          <span>Air Drop Analytics</span>
         </a>
         <div class="top-actions">
           <div class="segmented" id="range" role="radiogroup" aria-label="Date range">
@@ -52,8 +52,8 @@
 
       <div class="notice" id="storageNotice" hidden>
         <strong>Storage isn't connected yet.</strong>
-        Numbers below reset whenever Vercel restarts the function. Connect your Upstash database to the
-        <em>hop</em> project in Vercel → Storage to keep them.
+        Numbers below reset whenever Vercel restarts the function. Connect your Upstash database to this
+        project in Vercel → Storage to keep them.
       </div>
 
       <section class="kpis" aria-label="Key numbers">

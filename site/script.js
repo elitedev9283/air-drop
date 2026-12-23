@@ -1,6 +1,6 @@
 (() => {
-  const RELEASES = 'https://github.com/0xCodez/hop/releases/latest/download/';
-  const MAC_URL = { arm64: `${RELEASES}Hop-mac-arm64.dmg`, x64: `${RELEASES}Hop-mac-x64.dmg` };
+  const RELEASES = 'https://github.com/elitedev9283/air-drop/releases/latest/download/';
+  const MAC_URL = { arm64: `${RELEASES}Air-Drop-mac-arm64.dmg`, x64: `${RELEASES}Air-Drop-mac-x64.dmg` };
 
   // ---------- Which computer is this? ----------
   // ?os=mac or ?os=win overrides detection, handy for checking both layouts.
@@ -161,8 +161,8 @@
 
   function saveTheme(theme) {
     try {
-      if (theme === 'auto') localStorage.removeItem('hop-theme');
-      else localStorage.setItem('hop-theme', theme);
+      if (theme === 'auto') localStorage.removeItem('airdrop-theme');
+      else localStorage.setItem('airdrop-theme', theme);
     } catch {
       // Private mode or blocked storage: the switch still works for this visit.
     }
@@ -216,15 +216,15 @@
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href]');
     if (link) {
-      const download = link.href.match(/\/releases\/latest\/download\/Hop-(mac-arm64|mac-x64|windows-x64)\./);
+      const download = link.href.match(/\/releases\/latest\/download\/Air-Drop-(mac-arm64|mac-x64|windows-x64)\./);
       if (download) {
         const place = link.closest('#install') ? 'install' : link.closest('#top') ? 'hero' : link.closest('[data-cta]') ? 'footer' : 'other';
         track({ t: 'dl', k: download[1], w: place });
       } else if (link.dataset.x) {
         track({ t: 'click', k: `x-${link.dataset.x}` });
-      } else if (/github\.com\/0xCodez\/hop\/releases\/?$/.test(link.href)) {
+      } else if (/github\.com\/elitedev9283\/air-drop\/releases\/?$/.test(link.href)) {
         track({ t: 'click', k: 'all-releases' });
-      } else if (/github\.com\/0xCodez\/hop\/?$/.test(link.href)) {
+      } else if (/github\.com\/elitedev9283\/air-drop\/?$/.test(link.href)) {
         track({ t: 'click', k: 'github' });
       }
       return;
@@ -269,14 +269,14 @@
   }
 
   // ---------- Tips (Stripe via beyond-media.ai) ----------
-  // A floating "Support Hop" button; payments and the supporter list live on beyond-media.ai.
+  // A floating "Support Air Drop" button; payments and the supporter list live on beyond-media.ai.
   // Stripe sends people back here with ?tip=success, which the embed strips, so read it first.
   const tipStatus = new URLSearchParams(location.search).get('tip');
   if (tipStatus === 'success') track({ t: 'click', k: 'tips-paid' });
   const tips = document.createElement('script');
   tips.src = 'https://beyond-media.ai/tips/embed.js';
   tips.async = true;
-  Object.assign(tips.dataset, { creator: 'hop', mode: 'button', label: 'Support Hop' });
+  Object.assign(tips.dataset, { creator: 'air-drop', mode: 'button', label: 'Support Air Drop' });
   // The card is built on first open, so keep its theme in step with the switch above.
   const syncTipsTheme = () => {
     tips.dataset.theme = document.documentElement.dataset.theme || 'auto';

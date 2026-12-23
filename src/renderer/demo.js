@@ -1,5 +1,5 @@
 // Stand-in for the Electron bridge so the UI can be opened in a plain browser to work on
-// the design. Does nothing inside the app, where preload.js provides window.hop.
+// the design. Does nothing inside the app, where preload.js provides window.airdrop.
 //
 //   ?demo=live    no devices at first, one appears after a moment (default)
 //   ?demo=empty   nobody around
@@ -7,7 +7,7 @@
 //   ?demo=many    three devices, one of each kind
 //   ?demo=offer   an incoming offer
 //   ?demo=receive an incoming transfer starts right away
-//   ?demo=burst   the hop burst fires ~600 ms after load, then every few seconds
+//   ?demo=burst   the drop burst fires ~600 ms after load, then every few seconds
 //   ?demo=drag    files are held over the device (bridge, magnetic aura)
 //   ?demo=drop    files are dragged in, dropped, and sent
 //   ?demo=pick    the device is clicked and a file picked, so the chip flies from this device
@@ -21,9 +21,9 @@
 //   ?demo=offer-other  "My devices", and a device that isn't one of them asks to send files
 //   ?demo=crowd        six devices around
 //   ?demo=networks     the Networks dialog, with every network in use
-//   ?demo=networks-vpn the same, with Hop limited to ZeroTier (nobody around: see the hint)
+//   ?demo=networks-vpn the same, with Air Drop limited to ZeroTier (nobody around: see the hint)
 //   &platform=darwin|win32 picks which computer this is; the peer is the other one.
-if (!window.hop) {
+if (!window.airdrop) {
   const listeners = new Set();
   const emit = (event) => setTimeout(() => listeners.forEach((fn) => fn(event)), 0);
   const params = new URLSearchParams(location.search);
@@ -36,7 +36,7 @@ if (!window.hop) {
   const nas = { id: 'demo-nas', name: 'studio-server', platform: 'linux', address: '192.168.0.31', port: 1 };
   const self = onMac ? mac : pc;
   const peer = onMac ? pc : mac;
-  const downloads = onMac ? '/Users/lev/Downloads/Hop' : 'C:\\Users\\lev9e\\Downloads\\Hop';
+  const downloads = onMac ? '/Users/lev/Downloads/Air Drop' : 'C:\\Users\\lev9e\\Downloads\\Air Drop';
   const sep = onMac ? '/' : '\\';
   const guest = { id: 'demo-guest', name: onMac ? 'DESKTOP-7Q2' : 'Guest MacBook', platform: onMac ? 'win32' : 'darwin', address: '192.168.0.44', port: 1 };
   const views = ['mine', 'everyone', 'offer-other'].includes(scenario);
@@ -60,8 +60,8 @@ if (!window.hop) {
   };
 
   const note = 'Wi‑Fi at the studio\nNetwork: Atelier‑5G\nPassword: correct horse battery staple';
-  const link = 'https://github.com/0xCodez/hop/releases/latest';
-  const essay = Array.from({ length: 14 }, (_, i) => `${i + 1}. Hop sends whatever you copied — a file, a screenshot, or a paragraph like this one — to the computer you click.`).join('\n\n');
+  const link = 'https://github.com/elitedev9283/air-drop/releases/latest';
+  const essay = Array.from({ length: 14 }, (_, i) => `${i + 1}. Air Drop sends whatever you copied — a file, a screenshot, or a paragraph like this one — to the computer you click.`).join('\n\n');
   const desktop = onMac ? '/Users/lev/Desktop/' : 'C:\\Users\\lev9e\\Desktop\\';
 
   // A stand-in for a copied screenshot.
@@ -147,7 +147,7 @@ if (!window.hop) {
     if (dropAfter) setTimeout(() => drag('drop', dataTransfer), dropAfter);
   }
 
-  window.hop = {
+  window.airdrop = {
     init: async () => ({ self, peers: initialPeers, downloadDir: downloads, trustedCount: 0, theme: 'system', networks, devices }),
     setDevice: async (device, added) => {
       if (added) devices[device.id] = { name: device.name, platform: device.platform };

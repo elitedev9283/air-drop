@@ -4,7 +4,7 @@ import { pipeline, connected, day, sendJson } from './_redis.js';
 
 const HASHES = ['pages', 'src', 'cty', 'dev', 'os', 'dl', 'dlw', 'clicks'];
 const LIVE_WINDOW = 5 * 60 * 1000;
-const RELEASES_URL = 'https://api.github.com/repos/0xCodez/hop/releases?per_page=30';
+const RELEASES_URL = 'https://api.github.com/repos/elitedev9283/air-drop/releases?per_page=30';
 const RELEASES_TTL = 10 * 60 * 1000;
 
 const same = (a, b) => {
@@ -19,7 +19,7 @@ async function releases() {
   if (releasesCache.data && Date.now() - releasesCache.at < RELEASES_TTL) return releasesCache.data;
   try {
     const res = await fetch(RELEASES_URL, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'hop-dashboard' },
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'air-drop-dashboard' },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) throw new Error(`github ${res.status}`);
@@ -31,7 +31,7 @@ async function releases() {
         date: r.published_at,
         assets: Object.fromEntries(
           r.assets
-            .map((a) => [a.name.replace(/^Hop-|\.(dmg|exe)$/g, ''), a.download_count])
+            .map((a) => [a.name.replace(/^Air-Drop-|\.(dmg|exe)$/g, ''), a.download_count])
             .filter(([name]) => /^(mac-arm64|mac-x64|windows-x64)$/.test(name)),
         ),
       }));

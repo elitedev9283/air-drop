@@ -1,8 +1,8 @@
 {
-  "name": "hop",
-  "productName": "Hop",
+  "name": "air-drop",
+  "productName": "Air Drop",
   "version": "0.4.0",
-  "description": "AirDrop-style file transfer between Mac and Windows over your local network.",
+  "description": "File transfer between Mac and Windows over your local network.",
   "author": "0xCodez",
   "license": "MIT",
   "private": true,
@@ -15,8 +15,8 @@
     "dist:win": "electron-builder --win --publish never"
   },
   "build": {
-    "appId": "com.0xcodez.hop",
-    "productName": "Hop",
+    "appId": "com.elitedev9283.airdrop",
+    "productName": "Air Drop",
     "files": [
       "src/**/*",
       "build/icon.png",
@@ -30,7 +30,7 @@
       "category": "public.app-category.utilities",
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Hop-mac-${arch}.${ext}",
+      "artifactName": "Air-Drop-mac-${arch}.${ext}",
       "target": [
         {
           "target": "dmg",
@@ -41,7 +41,7 @@
         }
       ],
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Hop finds your other computers on the local network to send files to them."
+        "NSLocalNetworkUsageDescription": "Air Drop finds your other computers on the local network to send files to them."
       }
     },
     "win": {
@@ -55,7 +55,7 @@
       ]
     },
     "nsis": {
-      "artifactName": "Hop-windows-${arch}.${ext}",
+      "artifactName": "Air-Drop-windows-${arch}.${ext}",
       "oneClick": true,
       "perMachine": false
     }

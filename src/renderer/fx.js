@@ -1,9 +1,9 @@
-// Light effects for the "hop": the burst that blooms from an avatar when a transfer starts,
+// Light effects for the "drop": the burst that blooms from an avatar when a transfer starts,
 // the shimmering bridge while files are dragged over a device, and the glowing trail behind
 // the flying file chip. Bursts are drawn by a WebGL shader when it is available (real glow
 // and colour dispersion) and by Canvas 2D otherwise; bridge and trail are always Canvas 2D.
 // The render loop only runs while something is on screen, so an idle window costs nothing.
-window.hopFx = (() => {
+window.airdropFx = (() => {
   const BURST_MS = 1300;
   const MAX_BURSTS = 4;
   const forced2d = new URLSearchParams(location.search).get('fx') === '2d';

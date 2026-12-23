@@ -28,7 +28,7 @@ function squircle(x, y, w, h, r) {
     + `C${f(x + c)} ${f(y)} ${f(x + b)} ${f(y)} ${f(x + a)} ${f(y)}Z`;
 }
 
-// The hop: a quadratic arc from bottom-left, over the top, landing bottom-right.
+// The arc: a quadratic curve from bottom-left, over the top, landing bottom-right.
 const P0 = [150, 830];
 const P1 = [470, 70];
 const P2 = [840, 760];
@@ -55,7 +55,7 @@ const body = squircle(100, 100, 824, 824, 185);
 const trail = trailPath(0.43, 2, 104, 1.3);
 const trailEnd = arcAt(0.43);
 
-// The file, centred near the top of the hop and tipped forward in the direction of travel.
+// The file, centred near the top of the arc and tipped forward in the direction of travel.
 const W = 268, H = 332, FOLD = 86, R = 32, CX = 508, CY = 432;
 const DX = CX - W / 2, DY = CY - H / 2;
 const doc = `M${DX + R} ${DY}H${DX + W - FOLD}L${DX + W} ${DY + FOLD}V${DY + H - R}a${R} ${R} 0 0 1 -${R} ${R}`
@@ -65,7 +65,7 @@ const tilt = `rotate(9 ${CX} ${CY})`;
 const lines = [180, 180, 112].map((w, i) =>
   `<rect x="${DX + 54}" y="${DY + 168 + i * 56}" width="${w}" height="24" rx="12" fill="url(#line)"/>`).join('');
 
-// The rest of the hop still to come, as fading dots towards the landing spot.
+// The rest of the arc still to come, as fading dots towards the landing spot.
 const dots = [0, 1, 2, 3, 4, 5].map((i) => {
   const [x, y] = arcAt(0.68 + i * 0.062);
   return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(15 - i * 1.6)}" fill="#fff" opacity="${f(0.9 - i * 0.13)}"/>`;

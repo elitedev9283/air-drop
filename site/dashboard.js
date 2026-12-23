@@ -1,6 +1,6 @@
 (() => {
-  const KEY_STORE = 'hop-dash-key';
-  const RANGE_STORE = 'hop-dash-days';
+  const KEY_STORE = 'airdrop-dash-key';
+  const RANGE_STORE = 'airdrop-dash-days';
   const REFRESH_MS = 60 * 1000;
   const PLATFORMS = [
     { key: 'mac-arm64', label: 'Mac · Apple silicon', color: 'var(--s1)' },
@@ -106,7 +106,7 @@
       render(last);
     } catch (err) {
       if (err.code === 'unauthorized') return signOut('Wrong password.');
-      if (err.code === 'no-password') return signOut('Set DASHBOARD_PASSWORD in Vercel → hop → Settings → Environment Variables, then redeploy.');
+      if (err.code === 'no-password') return signOut('Set DASHBOARD_PASSWORD in the Vercel project’s Settings → Environment Variables, then redeploy.');
       if (!last) return signOut('Couldn’t reach the dashboard API. Try again in a moment.');
       $('footer').textContent = 'Couldn’t refresh — showing the last numbers.';
     } finally {

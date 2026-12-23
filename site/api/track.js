@@ -10,7 +10,8 @@ const DOWNLOADS = new Set(['mac-arm64', 'mac-x64', 'windows-x64']);
 const PLACES = new Set(['hero', 'install', 'footer', 'other']);
 const KEY = /^[a-z0-9:_-]{1,40}$/;
 
-function source(ref, utm) {
+// `self` is the host this site is being served from.
+function source(ref, utm, self) {
   if (utm) return utm.toLowerCase().slice(0, 30);
   if (!ref) return 'direct';
   let host;
@@ -19,7 +20,7 @@ function source(ref, utm) {
   } catch {
     return 'direct';
   }
-  if (/hop-drop\.vercel\.app$|hop-mauve\.vercel\.app$|localhost/.test(host)) return null; // moving around the site
+  if (host === self || host === 'localhost') return null; // moving around the site
   if (/^(t\.co|x\.com|twitter\.com)$/.test(host)) return 'x';
   if (/(^|\.)t\.me$|telegram/.test(host)) return 'telegram';
   if (/linkedin\.com$|lnkd\.in$/.test(host)) return 'linkedin';
@@ -72,7 +73,8 @@ export default async function handler(req, res) {
   try {
     if (data.t === 'pv') {
       const path = String(data.p || '/').split(/[?#]/)[0].slice(0, 60) || '/';
-      const src = source(String(data.r || ''), data.u ? String(data.u) : '');
+      const self = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^www\./, '');
+      const src = source(String(data.r || ''), data.u ? String(data.u) : '', self);
       const [, isNew] = await pipeline([
         ['INCR', `pv:${d}`],
         ['PFADD', `uv:${d}`, id],

@@ -6,7 +6,7 @@ const FILES = 'text/uri-list';
 const IMAGE = 'image/png';
 const TEXT = 'text/plain';
 
-// What's on the clipboard, in the order Hop cares about it:
+// What's on the clipboard, in the order Air Drop cares about it:
 //   { kind: 'files', paths }   files or folders copied in Explorer / Finder
 //   { kind: 'image', png }     a bitmap, e.g. a screenshot, as a PNG Buffer
 //   { kind: 'text', text }

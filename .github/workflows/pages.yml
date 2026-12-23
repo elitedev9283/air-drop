@@ -1,6 +1,6 @@
 name: Website
 
-# Publishes the site/ folder to GitHub Pages (https://0xcodez.github.io/hop/).
+# Publishes the site/ folder to GitHub Pages (https://elitedev9283.github.io/air-drop/).
 # In the repository settings, Pages > Source must be set to "GitHub Actions".
 on:
   push:

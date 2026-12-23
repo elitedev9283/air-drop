@@ -80,7 +80,7 @@ async function main() {
     assert.ok(inNetwork(network.broadcast, network));
   }
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hop-smoke-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'airdrop-smoke-'));
   const outbox = path.join(tmp, 'outbox');
   const inbox = path.join(tmp, 'inbox');
   fs.mkdirSync(path.join(outbox, 'Album', 'Nested', 'Empty'), { recursive: true });
@@ -151,12 +151,12 @@ async function main() {
     assert.equal(messages.length, 1);
     console.log('text limits ok');
 
-    // A Hop from before text existed answers 404; the sender is told to update it.
+    // A Air Drop from before text existed answers 404; the sender is told to update it.
     const old = http.createServer((req, res) => res.writeHead(404).end('{}'));
     await new Promise((resolve) => old.listen(0, '127.0.0.1', resolve));
     try {
       const oldPeer = { address: '127.0.0.1', port: old.address().port, name: 'Old Mac' };
-      await assert.rejects(sendText({ peer: oldPeer, from: mac.self, text: 'hi' }), { code: 'UNSUPPORTED', message: /Update Hop on Old Mac/ });
+      await assert.rejects(sendText({ peer: oldPeer, from: mac.self, text: 'hi' }), { code: 'UNSUPPORTED', message: /Update Air Drop on Old Mac/ });
     } finally {
       old.close();
     }

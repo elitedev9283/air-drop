@@ -10,10 +10,10 @@ const URL_ = env('KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
 const TOKEN = env('KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 
 export const connected = Boolean(URL_ && TOKEN);
-export const secret = process.env.ANALYTICS_SALT || TOKEN || 'hop-dev';
+export const secret = process.env.ANALYTICS_SALT || TOKEN || 'airdrop-dev';
 
-// Every key lives under "hop:" so the analytics can share one database with your other projects.
-const NS = 'hop:';
+// Every key lives under "airdrop:" so the analytics can share one database with your other projects.
+const NS = 'airdrop:';
 const MULTI_KEY = new Set(['PFCOUNT']);
 const scoped = ([cmd, ...args]) =>
   MULTI_KEY.has(cmd.toUpperCase()) ? [cmd, ...args.map((k) => NS + k)] : [cmd, NS + args[0], ...args.slice(1)];

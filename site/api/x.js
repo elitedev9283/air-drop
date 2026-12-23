@@ -7,7 +7,7 @@ const HANDLE = '0xMovez';
 
 async function getJson(url) {
   const res = await fetch(url, {
-    headers: { 'user-agent': 'Mozilla/5.0 (compatible; hop-site/1.0)' },
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; air-drop-site/1.0)' },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`${url} → ${res.status}`);

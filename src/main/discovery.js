@@ -8,7 +8,7 @@ const BEACON_INTERVAL = 1500;
 // Wi-Fi drops broadcast packets, especially under load or when a Mac's radio naps, so allow
 // several missed beacons before a device leaves the radar.
 const PEER_TTL = 10000;
-const PROTOCOL = 'hop/1';
+const PROTOCOL = 'airdrop/1';
 const GLOBAL_BROADCAST = '255.255.255.255';
 const MAX_INTERFACES = 64;
 
@@ -41,7 +41,7 @@ function cleanInterfaces(names) {
   return clean.length ? clean.slice(0, MAX_INTERFACES) : null;
 }
 
-// Finds other Hop instances on the local network with UDP broadcast beacons.
+// Finds other Air Drop instances on the local network with UDP broadcast beacons.
 // Emits 'change' with the current peer list whenever a peer appears, changes or leaves.
 //
 // `interfaces` narrows it to the named network interfaces: beacons only go out on their
@@ -116,7 +116,7 @@ class Discovery extends EventEmitter {
     this.networks = this.interfaces ? all.filter((network) => this.interfaces.includes(network.name)) : all;
   }
 
-  // Whether an address belongs to a network Hop is using.
+  // Whether an address belongs to a network Air Drop is using.
   allows(address) {
     return !this.interfaces || this.networks.some((network) => inNetwork(address, network));
   }

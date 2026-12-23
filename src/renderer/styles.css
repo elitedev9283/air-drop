@@ -159,7 +159,7 @@ body.platform-win32 .titlebar-tools {
   right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 150px)) + 10px);
 }
 
-/* Networks button. It turns blue while Hop is limited to some of the networks. */
+/* Networks button. It turns blue while Air Drop is limited to some of the networks. */
 .tool {
   display: grid;
   place-items: center;
